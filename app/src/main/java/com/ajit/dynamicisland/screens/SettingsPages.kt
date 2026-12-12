@@ -62,7 +62,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         idle()
         val size = hig.section(column, "Size and shape", "Sizes start from your phone's status bar and camera hole. The real island updates while you drag.")
         slider(size, "Width", Prefs.WIDTH_SCALE, 60f, 180f, 100f, "%")
-        slider(size, "Height", Prefs.HEIGHT_SCALE, 60f, 150f, 100f, "%")
+        slider(size, "Height", Prefs.HEIGHT_SCALE, 40f, 150f, 100f, "%")
         slider(size, "Corner roundness", Prefs.ROUNDNESS, 0f, 100f, 100f, "%")
         slider(size, "Opacity", Prefs.OPACITY, 20f, 100f, 100f, "%")
         sw(size, "Glow outline in the activity's colour", Prefs.OUTLINE, false)

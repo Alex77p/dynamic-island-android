@@ -124,14 +124,25 @@ class IslandOverlay(
         isVisible = false
     }
 
+    /**
+     * The island is drawn in one window and touched through another (issues #3 and #5).
+     *
+     * The drawing window never moves sideways: it is centred on the camera and only its height changes,
+     * from the top. Android applies a window's new position before the island has redrawn at the new size,
+     * so when one window was moved and resized on every expand and collapse, the old picture showed for a
+     * frame in the wrong place: the island jumped sideways and back ("shiver", flicker). It takes no touches,
+     * so the wide window doesn't block the status bar around the island.
+     *
+     * The touch window is invisible and covers exactly what the island shows (as the single window did);
+     * it hands every touch and hover (TalkBack) to the drawing window's views.
+     */
     private val params = WindowManager.LayoutParams(
         1, 1,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT,
     ).apply {
@@ -141,8 +152,32 @@ class IslandOverlay(
         softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
     }
 
+    /** Invisible, sized and placed like the island; passes its touches to the island's views. */
+    private val touchView = View(ctx).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+    private val touchParams = WindowManager.LayoutParams(
+        1, 1,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        title = "DynamicIslandTouch"
+    }
+
     // ---- state
     private var attached = false
+    private var touchAttached = false
+    /** What each window was last given, so an update that changes nothing doesn't make Android lay it out again. */
+    private var drawApplied = ""
+    private var touchApplied = ""
+    private val rootLoc = IntArray(2)
     private lateinit var geo: Geo
     private var mode = Mode.HIDDEN
     private var lastKey = ""
@@ -215,10 +250,16 @@ class IslandOverlay(
             if (stack.count > 1) { haptic(); expand(STACK_ID) }
             true
         }
-        root.setOnTouchListener { _, e ->
-            if (e.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
-            false
+        touchView.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                if (mode == Mode.EXPANDED && input == null) collapse()
+                return@setOnTouchListener false
+            }
+            forward(e, hover = false)
+            true
         }
+        // TalkBack's explore-by-touch arrives as hover events in the touch window.
+        touchView.setOnHoverListener { _, e -> forward(e, hover = true) }
         // Hide while an app is full-screen (status bar hidden): videos, games, camera.
         // Some ROMs (HyperOS) never report the status bar as visible to an overlay window, which
         // would hide the island forever. So only trust "hidden" after we've seen it visible once.
@@ -241,6 +282,18 @@ class IslandOverlay(
             IslandDebug.overlayAttached = "FAILED: ${e.javaClass.simpleName}: ${e.message}"
             return
         }
+        try {
+            wm.addView(touchView, touchParams)
+            touchAttached = true
+        } catch (e: Exception) {
+            // Without the touch window, let the drawing window take touches itself so the island still works.
+            IslandDebug.overlayAttached = "yes (touch window FAILED: ${e.javaClass.simpleName}: ${e.message})"
+            root.setOnTouchListener { _, ev ->
+                if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
+                false
+            }
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        }
         setWindow(curW, curH)
         refresh()
     }
@@ -248,8 +301,10 @@ class IslandOverlay(
     fun detach() {
         handler.removeCallbacksAndMessages(null)
         animator?.cancel()
+        if (touchAttached) try { wm.removeView(touchView) } catch (_: Exception) {}
         if (attached) try { wm.removeView(root) } catch (_: Exception) {}
-        attached = false
+        attached = false; touchAttached = false
+        drawApplied = ""; touchApplied = ""
     }
 
     fun onSettingsChanged() {
@@ -302,7 +357,8 @@ class IslandOverlay(
         // Resting island = exactly the camera hole (black on black → invisible). Fine-tune with holeAdjust.
         val idle = (camD + prefs.holeAdjust).coerceAtLeast(dp(4))
         val baseH = (camD + dp(10)).coerceIn(dp(20), (sbH * 0.95f).roundToInt().coerceAtLeast(dp(20)))
-        val compactH = (baseH * prefs.heightScale).roundToInt().coerceAtLeast(idle + dp(4))
+        // The compact pill always goes around the camera hole: at least 1 dp of black on each side (issue #3).
+        val compactH = (baseH * prefs.heightScale).roundToInt().coerceAtLeast(idle + dp(2))
         val compactW = ((compactH * 2.6f) * prefs.widthScale).roundToInt().coerceAtLeast(camD + dp(14))
         // The window's top is the compact pill's top; smaller shapes are centred on the camera inside it.
         val top = max(0, camCy - compactH / 2)
@@ -389,13 +445,13 @@ class IslandOverlay(
 
         if (target == Mode.HIDDEN) {
             root.visibility = View.INVISIBLE
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            setTouchable(false)
             setWindow(1, 1)
             stopTicking()
             return
         }
         root.visibility = View.VISIBLE
-        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        setTouchable(true)
         pill.contentDescription = a?.let { "${it.title}. ${it.text ?: ""}" } ?: "Dynamic Island"
 
         when (target) {
@@ -498,8 +554,23 @@ class IslandOverlay(
     /** Everything about an activity that changes how it looks (not its Drawable objects, which are new on every post). */
     private fun sigOf(a: IslandActivity?): String = if (a == null) "-" else listOf(
         a.id, a.kind, a.title, a.text, a.compactText, a.progress, a.indeterminate, a.chronoBase, a.countDown, a.incoming, a.isPlaying,
-        a.accent, a.image?.let { "${it.width}x${it.height}:${it.generationId}" }, a.actions.joinToString(",") { it.title }, hideContent(a),
+        a.accent, a.image?.let { imageSig(it) }, a.actions.joinToString(",") { it.title }, hideContent(a),
     ).joinToString("¦")
+
+    /**
+     * Apps send a new copy of the same picture with every update, and each copy has a new generationId, so
+     * the island used to rebuild every second for a recorder or a download (issue #3). Compare a few pixels
+     * instead; hardware bitmaps can't be read, so those fall back to the old id.
+     */
+    private fun imageSig(b: android.graphics.Bitmap): String = try {
+        var h = 17
+        for (i in 0 until 4) for (j in 0 until 4) {
+            h = h * 31 + b.getPixel((b.width - 1) * (2 * i + 1) / 8, (b.height - 1) * (2 * j + 1) / 8)
+        }
+        "${b.width}x${b.height}:$h"
+    } catch (e: Exception) {
+        "${b.width}x${b.height}:${b.generationId}"
+    }
 
     // ------------------------------------------------------------------ info pill (2.4)
 
@@ -616,12 +687,59 @@ class IslandOverlay(
 
     private fun setWindow(pillW: Int, pillH: Int) {
         if (!attached) return
+        val c = geo.cx + dp(prefs.offsetX)
+        val h = max(pillH, geo.compactH)
+        val y = geo.top + dp(prefs.offsetY)
+        // Drawing window: centred on the camera and at least as wide as the screen (so nothing on screen is
+        // cut off), with a width that never changes: it never moves sideways; only its height changes, from
+        // the top. With the camera in the middle it is exactly the screen (x = 0).
         val w = pillW + bubbleW * 2
-        params.width = w
-        params.height = max(pillH, geo.compactH)
-        params.x = geo.cx - w / 2 + dp(prefs.offsetX)
-        params.y = geo.top + dp(prefs.offsetY)
-        try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
+        val half = max(c, geo.screenW - c).coerceAtLeast(1)
+        // (If the touch window couldn't be added, the drawing window takes touches, so keep it island-sized.)
+        params.width = if (touchAttached) half * 2 else w
+        params.x = if (touchAttached) c - half else c - w / 2
+        params.height = h
+        params.y = y
+        applyWindow(root, params, touch = false)
+        // Touch window: exactly what the island shows, like the single window before 2.4.2.
+        touchParams.width = w
+        touchParams.height = h
+        touchParams.x = c - w / 2
+        touchParams.y = y
+        if (touchAttached) applyWindow(touchView, touchParams, touch = true)
+    }
+
+    /** The touch window takes touches only while the island shows (the drawing window never does, unless it's alone). */
+    private fun setTouchable(on: Boolean) {
+        val lp = if (touchAttached) touchParams else params
+        lp.flags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+    }
+
+    private fun applyWindow(v: View, p: WindowManager.LayoutParams, touch: Boolean) {
+        val k = "${p.x},${p.y},${p.width},${p.height},${p.flags},${p.softInputMode}"
+        if (k == (if (touch) touchApplied else drawApplied)) return
+        try {
+            wm.updateViewLayout(v, p)
+            if (touch) touchApplied = k else drawApplied = k
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * Hands a touch (or TalkBack hover) from the touch window to the island's views. rawX - x is where Android
+     * had the touch window for this very event, so the island gets the right spot even while the touch window
+     * is being resized mid-gesture.
+     */
+    private fun forward(e: MotionEvent, hover: Boolean): Boolean {
+        if (!attached) return false
+        root.getLocationOnScreen(rootLoc)
+        val ev = MotionEvent.obtain(e)
+        ev.offsetLocation(e.rawX - e.x - rootLoc[0], e.rawY - e.y - rootLoc[1])
+        val handled = try {
+            if (hover) root.dispatchGenericMotionEvent(ev) else root.dispatchTouchEvent(ev)
+        } finally {
+            ev.recycle()
+        }
+        return handled
     }
 
     private fun fadeIn(v: View) {
@@ -1145,7 +1263,7 @@ class IslandOverlay(
         inputFor = null
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-        try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
+        if (attached) applyWindow(root, params, touch = false)
     }
 
     // ------------------------------------------------------------------ launching
