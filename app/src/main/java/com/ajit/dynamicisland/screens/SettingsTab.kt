@@ -37,6 +37,7 @@ class SettingsTab(private val a: AppCompatActivity, private val hig: Hig) : Tab 
         island.add(hig.nav("Behaviour", R.drawable.ic_hand, Hig.Tile.ORANGE) { open(PageActivity.BEHAVIOUR) })
         island.add(hig.nav("Apps", R.drawable.ic_apps, Hig.Tile.INDIGO, value = appsValue()) { open(PageActivity.APPS) })
         island.add(hig.nav("Island tools", R.drawable.ic_tab_modules, Hig.Tile.TEAL, value = prefs.tools.size.toString()) { open(PageActivity.TOOLS) })
+        island.add(hig.nav("Hardware keys", R.drawable.ic_hand, Hig.Tile.ORANGE, value = if (prefs.sp.getBoolean(Prefs.HARDWARE_KEYS_ENABLED, false)) "On" else "Off") { open(PageActivity.HARDWARE_KEYS) })
 
         val notif = hig.section(dynamic, "Notifications")
         notif.add(hig.nav("Inbox", R.drawable.ic_inbox, Hig.Tile.BLUE, value = if (prefs.inboxEnabled) "${prefs.inboxDays} days" else "Off") { open(PageActivity.INBOX) })
