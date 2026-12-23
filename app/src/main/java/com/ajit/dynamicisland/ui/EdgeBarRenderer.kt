@@ -121,6 +121,7 @@ class EdgeBarRenderer(context: Context) {
         if (entries == bounded) return
         entries = bounded
         rebuildRows()
+        if (entries.isEmpty()) hide()
     }
 
     /** Called by the gesture controller in milestone 4.3. */
@@ -133,14 +134,19 @@ class EdgeBarRenderer(context: Context) {
         root.scaleY = 0.985f
         root.translationX = panelWidth + dp(24).toFloat()
         motion?.cancel()
-        motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, 0f).apply {
-            spring = SpringForce(0f).apply {
-                stiffness = 520f
-                dampingRatio = 0.88f
+        if (reducedMotion()) {
+            root.translationX = 0f
+            root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(100L).start()
+        } else {
+            motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, 0f).apply {
+                spring = SpringForce(0f).apply {
+                    stiffness = 520f
+                    dampingRatio = 0.88f
+                }
+                start()
             }
-            start()
+            root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190L).start()
         }
-        root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190L).start()
     }
 
     /** Called by the gesture controller in milestone 4.3. */
@@ -148,17 +154,24 @@ class EdgeBarRenderer(context: Context) {
         if (!attached || !shown) return
         shown = false
         motion?.cancel()
-        motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, panelWidth + dp(24).toFloat()).apply {
-            spring = SpringForce(panelWidth + dp(24).toFloat()).apply {
-                stiffness = 560f
-                dampingRatio = 0.92f
+        val target = panelWidth + dp(24).toFloat()
+        if (reducedMotion()) {
+            root.translationX = target
+            root.alpha = 0f
+            root.visibility = View.GONE
+        } else {
+            motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, target).apply {
+                spring = SpringForce(target).apply {
+                    stiffness = 560f
+                    dampingRatio = 0.92f
+                }
+                addEndListener { _, canceled, _, _ ->
+                    if (!canceled && !shown) root.visibility = View.GONE
+                }
+                start()
             }
-            addEndListener { _, canceled, _, _ ->
-                if (!canceled && !shown) root.visibility = View.GONE
-            }
-            start()
+            root.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f).setDuration(150L).start()
         }
-        root.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f).setDuration(150L).start()
     }
 
     fun detach() {
@@ -168,6 +181,12 @@ class EdgeBarRenderer(context: Context) {
         attached = false
         shown = false
     }
+
+    private fun reducedMotion(): Boolean =
+        !android.animation.ValueAnimator.areAnimatorsEnabled() ||
+            android.provider.Settings.Global.getFloat(
+                app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+            ) == 0f
 
     private fun rebuildRows() {
         while (panel.childCount > 3) panel.removeViewAt(3)
