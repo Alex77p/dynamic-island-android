@@ -90,6 +90,18 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 
 ## Implementation sequence
 
+### Milestone 4.1 — SDK architecture and contract
+
+**Status: implemented on the Phase 4 branch; CI and review pending.**
+
+- Added module SDK artifact version 2.4.0 and host contract API 3.
+- Added a versioned declarative payload containing only explicit app package targets, labels, stable IDs and constrained launch-mode identifiers.
+- Bounded payloads to 12 entries; validates package-name syntax, unique IDs/packages, label/ID lengths and the five supported launch-mode identifiers.
+- Appended AIDL methods without reordering existing transactions; existing card/tool/tile calls retain their positions.
+- Host authenticates the calling module UID, validates and normalizes payloads, and clears Edge Bar state on module disconnect/disable.
+- Added Robolectric contract tests for valid payloads, unsupported versions/modes, malformed/duplicate targets and entry limits.
+- This milestone does **not** render a panel or activate edge gestures. Host rendering and interaction are Milestone 4.2/4.3.
+
 1. Extend the SDK with a narrowly scoped, versioned edge-bar contract and host-side validation, including constrained launch-mode requests.
 2. Add host rendering/gesture support behind a default-off feature flag.
 3. Build the standalone `modules/edgebar` app, app picker, launch-mode editor, persistence, and catalogue entry.
