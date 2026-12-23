@@ -560,11 +560,11 @@ object ModuleRegistry {
                 @Suppress("DEPRECATION")
                 val bundled = payload.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES) ?: arrayListOf()
                 bundled.forEach { item ->
-                    val id = item.getString(EdgeBarContract.K_ID) ?: return@forEach
-                    val pkg = item.getString(EdgeBarContract.K_PACKAGE) ?: return@forEach
-                    val label = item.getString(EdgeBarContract.K_LABEL) ?: return@forEach
+                    val id = item.getString(EdgeBarContract.K_ID)
+                    val pkg = item.getString(EdgeBarContract.K_PACKAGE)
+                    val label = item.getString(EdgeBarContract.K_LABEL)
                     val mode = item.getString(EdgeBarContract.K_LAUNCH_MODE) ?: EdgeBarContract.MODE_STANDARD
-                    edgeEntries += EdgeBarEntry(id, pkg, label, mode)
+                    if (id != null && pkg != null && label != null) edgeEntries += EdgeBarEntry(id, pkg, label, mode)
                 }
             }
         }
