@@ -7,9 +7,13 @@ plugins {
 
 // Your own release key (NOT the shared debug key, which Play Protect distrusts).
 // keystore.properties + the .jks file are git-ignored: back them up, you need the same key for every update.
+val requireReleaseSigning = providers.gradleProperty("requireReleaseSigning").orNull == "true"
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+}
+if (requireReleaseSigning && keystoreProps.isEmpty()) {
+    throw GradleException("Release signing was required, but keystore.properties is missing or empty.")
 }
 
 android {
