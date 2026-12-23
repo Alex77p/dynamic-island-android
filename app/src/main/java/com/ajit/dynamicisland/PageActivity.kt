@@ -20,7 +20,7 @@ class PageActivity : AppCompatActivity() {
         const val LOOK = SettingsPages.PAGE_LOOK; const val SHOWS = SettingsPages.PAGE_SHOWS; const val BEHAVIOUR = SettingsPages.PAGE_BEHAVIOUR
         const val APPS = SettingsPages.PAGE_APPS; const val TOOLS = SettingsPages.PAGE_TOOLS; const val INBOX = SettingsPages.PAGE_INBOX
         const val SMART = SettingsPages.PAGE_SMART; const val POPUPS = SettingsPages.PAGE_POPUPS; const val GESTURES = SettingsPages.PAGE_GESTURES
-        const val DIAGNOSTICS = SettingsPages.PAGE_DIAGNOSTICS
+        const val DIAGNOSTICS = SettingsPages.PAGE_DIAGNOSTICS; const val HARDWARE_KEYS = SettingsPages.PAGE_HARDWARE_KEYS
         fun open(ctx: Context, key: String) = ctx.startActivity(Intent(ctx, PageActivity::class.java).putExtra(EXTRA_KEY, key))
     }
 
