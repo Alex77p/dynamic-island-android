@@ -50,6 +50,9 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { t ->
             t.systemProperty("screenshots.dir", rootProject.file("docs/screenshots/app").absolutePath)
+            // Robolectric downloads Android SDK jars at test runtime. Use Maven Central's
+            // canonical hostname instead of repo1, which can fail on hosted runners.
+            t.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             when (project.findProperty("screenshots")) {
                 "record" -> t.systemProperty("roborazzi.test.record", "true")
                 "verify" -> t.systemProperty("roborazzi.test.verify", "true")
