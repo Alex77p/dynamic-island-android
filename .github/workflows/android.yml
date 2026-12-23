@@ -101,9 +101,23 @@ jobs:
           )
           PY
           test -s release.jks
+      - name: Verify Gradle release signing configuration
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+        run: |
+          set -euo pipefail
+          EXPECTED_CERT_SHA256="$(keytool -exportcert -keystore release.jks -storepass "$KEY_STORE_PASSWORD" -alias "$ALIAS" | sha256sum | awk '{print $1}')"
+          ./gradlew :app:signingReport --no-daemon -PrequireReleaseSigning=true | tee signing-report.txt
+          REPORT_NORMALIZED="$(tr -d ':[:space:]' < signing-report.txt | tr '[:upper:]' '[:lower:]')"
+          if ! grep -Fq "$EXPECTED_CERT_SHA256" <<< "$REPORT_NORMALIZED"; then
+            echo "::error::Gradle's app release signing configuration does not match release.jks."
+            exit 1
+          fi
       - name: Build signed production release APKs (app + all installable modules)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon -PrequireReleaseSigning=true
       - name: Verify every production APK uses the configured release certificate
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
@@ -114,11 +128,13 @@ jobs:
           EXPECTED_CERT_SHA256="$(keytool -exportcert -keystore release.jks -storepass "$KEY_STORE_PASSWORD" -alias "$ALIAS" | sha256sum | awk '{print $1}')"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           APK_COUNT=0
+          echo "Expected release certificate SHA-256: $EXPECTED_CERT_SHA256"
           test -n "$EXPECTED_CERT_SHA256"
           test -x "$APKSIGNER"
           while IFS= read -r -d '' f; do
             APK_COUNT=$((APK_COUNT + 1))
             ACTUAL_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$f" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' | tr -d ':')"
+            echo "$f certificate SHA-256: $ACTUAL_CERT_SHA256"
             if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
               echo "::error::$f is not signed with this repository's configured release key"
               exit 1
