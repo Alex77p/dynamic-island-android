@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   docs:
@@ -57,7 +58,7 @@ jobs:
             docs/screenshots/app/*_actual.png
             app/build/outputs/roborazzi/
       - name: Configure release signing
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           ALIAS: ${{ secrets.ALIAS }}
@@ -100,7 +101,7 @@ jobs:
           PY
           test -s release.jks
       - name: Build signed production release APKs (app + all installable modules)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
@@ -109,7 +110,7 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             modules/*/build/outputs/apk/debug/*.apk
       - name: Upload signed production APKs
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: apks-release-signed
