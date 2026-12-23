@@ -125,7 +125,7 @@ jobs:
 
           failures = []
           digest_pattern = re.compile(
-              r"certificate SHA-256 digest:\\s*([0-9a-fA-F:]+)", re.IGNORECASE
+              r"certificate SHA-256 digest:\s*([0-9a-fA-F:]+)", re.IGNORECASE
           )
           for apk in apks:
               result = subprocess.run(
