@@ -1,0 +1,89 @@
+package com.ajit.dynamicisland.sdk
+
+import android.os.Bundle
+
+/**
+ * Version 1 of the declarative Edge Bar payload.
+ * Modules describe explicitly selected launcher targets only. The host resolves labels/icons
+ * and re-validates launchability at tap time; arbitrary components and Intents are never accepted.
+ * Rendering and gesture ownership remain in the trusted host.
+ */
+object EdgeBarContract {
+    const val PAYLOAD_VERSION = 1
+    const val K_VERSION = "edgeBarVersion"
+    const val K_ENTRIES = "entries"
+    const val K_ID = "id"
+    const val K_PACKAGE = "packageName"
+    const val K_LABEL = "label"
+    const val K_LAUNCH_MODE = "launchMode"
+
+    const val MODE_STANDARD = "standard"
+    const val MODE_WINDOWED = "windowed"
+    const val MODE_WIDE = "wide"
+    const val MODE_SPLIT_SCREEN = "split_screen"
+    const val MODE_LAST_USED = "last_used"
+
+    const val MAX_ENTRIES = 12
+    const val MAX_ID_LENGTH = 64
+    const val MAX_LABEL_LENGTH = 48
+    const val MAX_PACKAGE_LENGTH = 255
+
+    val launchModes = setOf(MODE_STANDARD, MODE_WINDOWED, MODE_WIDE, MODE_SPLIT_SCREEN, MODE_LAST_USED)
+
+    /** Returns a normalized copy, or null when malformed or over limits. */
+    fun validate(payload: Bundle?): Bundle? {
+        if (payload == null || payload.getInt(K_VERSION, -1) != PAYLOAD_VERSION) return null
+        @Suppress("DEPRECATION")
+        val entries = payload.getParcelableArrayList<Bundle>(K_ENTRIES) ?: return null
+        if (entries.size > MAX_ENTRIES) return null
+        val ids = HashSet<String>()
+        val packages = HashSet<String>()
+        val normalized = ArrayList<Bundle>(entries.size)
+        for (entry in entries) {
+            val id = entry.getString(K_ID)?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH } ?: return null
+            val pkg = entry.getString(K_PACKAGE)?.takeIf {
+                it.length in 1..MAX_PACKAGE_LENGTH && it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+            } ?: return null
+            val label = entry.getString(K_LABEL)?.takeIf { it.isNotBlank() && it.length <= MAX_LABEL_LENGTH } ?: return null
+            val mode = entry.getString(K_LAUNCH_MODE) ?: MODE_STANDARD
+            if (mode !in launchModes || !ids.add(id) || !packages.add(pkg)) return null
+            normalized += Bundle().apply {
+                putString(K_ID, id)
+                putString(K_PACKAGE, pkg)
+                putString(K_LABEL, label)
+                putString(K_LAUNCH_MODE, mode)
+            }
+        }
+        return Bundle().apply {
+            putInt(K_VERSION, PAYLOAD_VERSION)
+            putParcelableArrayList(K_ENTRIES, normalized)
+        }
+    }
+}
+
+data class EdgeBarEntry(
+    val id: String,
+    val packageName: String,
+    val label: String,
+    val launchMode: String = EdgeBarContract.MODE_STANDARD,
+) {
+    internal fun toBundle() = Bundle().apply {
+        putString(EdgeBarContract.K_ID, id)
+        putString(EdgeBarContract.K_PACKAGE, packageName)
+        putString(EdgeBarContract.K_LABEL, label)
+        putString(EdgeBarContract.K_LAUNCH_MODE, launchMode)
+    }
+}
+
+object EdgeBarPayload {
+    fun create(entries: List<EdgeBarEntry>): Bundle {
+        require(entries.size <= EdgeBarContract.MAX_ENTRIES) {
+            "Edge Bar supports at most ${EdgeBarContract.MAX_ENTRIES} entries"
+        }
+        val raw = Bundle().apply {
+            putInt(EdgeBarContract.K_VERSION, EdgeBarContract.PAYLOAD_VERSION)
+            putParcelableArrayList(EdgeBarContract.K_ENTRIES, ArrayList(entries.map { it.toBundle() }))
+        }
+        return requireNotNull(EdgeBarContract.validate(raw)) { "Invalid Edge Bar entries" }
+    }
+}
