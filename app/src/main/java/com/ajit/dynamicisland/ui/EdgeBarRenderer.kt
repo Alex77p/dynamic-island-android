@@ -36,7 +36,6 @@ class EdgeBarRenderer(context: Context) {
         clipChildren = false
         clipToPadding = false
         visibility = View.GONE
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val panel = LinearLayout(app).apply {
         orientation = LinearLayout.VERTICAL
