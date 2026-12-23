@@ -13,6 +13,7 @@ import com.ajit.dynamicisland.core.IslandTools
 import com.ajit.dynamicisland.core.Prefs
 import com.ajit.dynamicisland.core.SystemEventMonitor
 import com.ajit.dynamicisland.ui.IslandOverlay
+import com.ajit.dynamicisland.ui.EdgeBarRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private lateinit var prefs: Prefs
     private var overlay: IslandOverlay? = null
+    private var edgeBarRenderer: EdgeBarRenderer? = null
     private var monitor: SystemEventMonitor? = null
     private var scope: CoroutineScope? = null
     private val ignoredPackages = mutableSetOf("com.android.systemui")
@@ -78,8 +80,11 @@ class IslandAccessibilityService : AccessibilityService() {
     private fun applyOnOff() {
         if (prefs.islandOn) {
             if (overlay == null) overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+            if (edgeBarRenderer == null) edgeBarRenderer = EdgeBarRenderer(this).also { it.attach(); it.submit(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value) }
         } else {
             overlay?.detach(); overlay = null
+        edgeBarRenderer?.detach(); edgeBarRenderer = null
+            edgeBarRenderer?.detach(); edgeBarRenderer = null
         }
         IslandToggleTile.refresh(this)
     }
@@ -93,7 +98,10 @@ class IslandAccessibilityService : AccessibilityService() {
             getSystemService(InputMethodManager::class.java)?.inputMethodList?.forEach { ignoredPackages += it.packageName }
         } catch (_: Exception) {}
 
-        if (prefs.islandOn) overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+        if (prefs.islandOn) {
+            overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+            edgeBarRenderer = EdgeBarRenderer(this).also { it.attach(); it.submit(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value) }
+        }
         IslandToggleTile.refresh(this)
         monitor = SystemEventMonitor(this, prefs).also { it.start() }
         IslandTools.restore(this)
@@ -104,6 +112,7 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { IslandRepository.peeks.collect { overlay?.onPeek(it) } }
             s.launch { com.ajit.dynamicisland.core.inbox.InboxStore.version.collect { overlay?.onInboxChanged() } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.tools.collect { overlay?.onSettingsChanged() } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { edgeBarRenderer?.submit(it) } }
             s.launch {
                 combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
                     .collect { overlay?.refresh() }
