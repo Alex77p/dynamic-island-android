@@ -61,8 +61,8 @@ jobs:
 
           def escape(value):
               return (value.replace("\\", "\\\\")
-                           .replace("\\n", "\\\\n")
-                           .replace("\\r", "\\\\r")
+                           .replace("\n", "\\n")
+                           .replace("\r", "\\r")
                            .replace(":", "\\:")
                            .replace("=", "\\=")
                            .replace("#", "\\#")
