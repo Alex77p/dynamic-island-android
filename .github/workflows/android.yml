@@ -56,9 +56,64 @@ jobs:
             docs/screenshots/app/*_compare.png
             docs/screenshots/app/*_actual.png
             app/build/outputs/roborazzi/
+      - name: Configure release signing
+        if: github.event_name == 'push'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$SIGNING_KEY" | base64 --decode > release.jks
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def escape(value):
+              return (value.replace("\\", "\\\\")
+                           .replace("\n", "\\n")
+                           .replace("\r", "\\r")
+                           .replace(":", "\\:")
+                           .replace("=", "\\=")
+                           .replace("#", "\\#")
+                           .replace("!", "\\!")
+                           .replace(" ", "\\ "))
+
+          values = {
+              "storeFile": "release.jks",
+              "storePassword": os.environ["KEY_STORE_PASSWORD"],
+              "keyAlias": os.environ["ALIAS"],
+              "keyPassword": os.environ["KEY_PASSWORD"],
+          }
+          Path("keystore.properties").write_text(
+              "".join(f"{key}={escape(value)}\n" for key, value in values.items()),
+              encoding="utf-8",
+          )
+          PY
+          test -s release.jks
+      - name: Build signed production release APKs (app + all installable modules)
+        if: github.event_name == 'push'
+        run: ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: apks-debug
           path: |
             app/build/outputs/apk/debug/*.apk
             modules/*/build/outputs/apk/debug/*.apk
+      - name: Upload signed production APKs
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks-release-signed
+          path: |
+            app/build/outputs/apk/release/*.apk
+            modules/*/build/outputs/apk/release/*.apk
+          if-no-files-found: error
