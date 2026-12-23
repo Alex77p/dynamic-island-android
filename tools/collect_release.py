@@ -11,15 +11,15 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 version, out = sys.argv[1], ROOT / sys.argv[2]
 out.mkdir(parents=True, exist_ok=True)
 
-app_version = re.search(r'versionName\\s*=\\s*"([^"]+)"', (ROOT / "app/build.gradle.kts").read_text()).group(1)
+app_version = re.search(r'versionName\s*=\s*"([^"]+)"', (ROOT / "app/build.gradle.kts").read_text()).group(1)
 # Strip an optional parenthesized release-branding suffix for comparison with
 # Android's versionName (for example, 2.4.3(modded) -> 2.4.3).
-android_release_version = re.sub(r"\\([^()]*\\)$", "", version).strip()
+android_release_version = re.sub(r"\([^()]*\)$", "", version).strip()
 if app_version != android_release_version:
     sys.exit(f"Tag version {version} (Android version {android_release_version}) doesn't match the app's versionName {app_version}")
 
 def gradle(path, key):
-    return re.search(rf'{key}\\s*=\\s*"?([^"\\n]+)"?', (ROOT / path).read_text()).group(1).strip()
+    return re.search(rf'{key}\s*=\s*"?([^"\n]+)"?', (ROOT / path).read_text()).group(1).strip()
 
 apps = []
 def add(src, name, package, version_code, version_name, file):
@@ -38,9 +38,9 @@ for mod in json.loads((ROOT / "docs/features.json").read_text(encoding="utf-8"))
         gradle(build, "versionCode"), mod["version"], f"{mod['apk']}-v{mod['version']}.apk")
 
 log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-m = re.search(rf"^## {re.escape(app_version)}\\b.*?$(.*?)(?=^## |\\Z)", log, re.M | re.S)
-notes = (m.group(1).strip() if m else "") + "\\n\\n**Install:** download `DynamicIsland-v%s.apk` plus any modules you want. Guide: docs/INSTALL.md" % version
+m = re.search(rf"^## {re.escape(app_version)}\b.*?$(.*?)(?=^## |\Z)", log, re.M | re.S)
+notes = (m.group(1).strip() if m else "") + "\n\n**Install:** download DynamicIsland-v%s.apk plus any modules you want. Guide: docs/INSTALL.md" % version
 (out / "NOTES.md").write_text(notes, encoding="utf-8")
 (out / "update.json").write_text(json.dumps({"schema": 1, "release": version, "tag": f"v{version}",
     "notes": m.group(1).strip() if m else "", "apps": apps}, indent=1), encoding="utf-8")
-print("\\n".join(sorted(p.name for p in out.iterdir())))
+print("\n".join(sorted(p.name for p in out.iterdir())))
