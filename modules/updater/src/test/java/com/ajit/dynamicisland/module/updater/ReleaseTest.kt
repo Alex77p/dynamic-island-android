@@ -17,6 +17,16 @@ class ReleaseTest {
         assertEquals("https://github.com/Alex77p/dynamic-island-android/releases/download/v1.10.0/DynamicIsland-v1.10.0.apk", r.downloadUrl(r.apps.single()))
     }
 
+    @Test fun encodesParenthesesInReleaseTagPathSegment() {
+        val source = json(app("com.ajit.dynamicisland", 17, "DynamicIsland-v2.4.3.modded.apk"))
+            .replace("\"tag\":\"v1.10.0\"", "\"tag\":\"v2.4.3(modded)\"")
+        val r = Release.parse(source)
+        assertEquals(
+            "https://github.com/Alex77p/dynamic-island-android/releases/download/v2.4.3%28modded%29/DynamicIsland-v2.4.3.modded.apk",
+            r.downloadUrl(r.apps.single()),
+        )
+    }
+
     @Test fun onlyInstalledAndOlderAppsAreOffered() {
         val r = Release.parse(json(listOf(app("com.ajit.dynamicisland", 17), app("m.voice", 5), app("m.calendar", 2), app("m.notinstalled", 9)).joinToString(",")))
         val installed = mapOf("com.ajit.dynamicisland" to (16L to "1.9.2"), "m.voice" to (4L to "1.3.0"), "m.calendar" to (2L to "1.1.0"))

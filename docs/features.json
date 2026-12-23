@@ -270,7 +270,7 @@
       "icon": "⬇️",
       "name": "Updater",
       "package": "com.ajit.dynamicisland.module.updater",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "apk": "Island-Module-Updater",
       "summary": "Keeps the island and every module up to date from GitHub Releases: checks once a day, shows what's new, and installs only after you tap Update and confirm. Also brings new listings to Modules → Get more between releases (signed catalogue). Off in Modules means no checks at all.",
       "links": [
