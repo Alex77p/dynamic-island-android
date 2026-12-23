@@ -1,9 +1,12 @@
 package com.ajit.dynamicisland.screens
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
+import android.text.InputType
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -67,6 +70,42 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         slider(size, "Opacity", Prefs.OPACITY, 20f, 100f, 100f, "%")
         sw(size, "Glow outline in the activity's colour", Prefs.OUTLINE, false)
         slider(size, "Animation speed", Prefs.ANIM_SPEED, 50f, 200f, 100f, "%")
+
+        val effects = hig.section(column, "Visual effects", "Optional effects for notifications and media. Blur and lighting are off by default to keep the island lightweight.")
+        sw(effects, "Notification edge lighting", Prefs.EDGE_LIGHTING, false, "Pulse the island border when a new activity arrives")
+        val edgeModes = arrayOf("Activity colour", "Rainbow", "Custom colour")
+        val edgeValues = arrayOf("app", "rainbow", "custom")
+        val currentMode = edgeValues.indexOf(prefs.sp.getString(Prefs.EDGE_COLOR_MODE, "app")).coerceAtLeast(0)
+        effects.add(hig.nav("Edge lighting colour", value = edgeModes[currentMode]) {
+            MaterialAlertDialogBuilder(a).setTitle("Edge lighting colour")
+                .setSingleChoiceItems(edgeModes, currentMode) { dialog, which ->
+                    prefs.sp.edit().putString(Prefs.EDGE_COLOR_MODE, edgeValues[which]).apply()
+                    dialog.dismiss()
+                    if (edgeValues[which] == "custom") {
+                        val input = EditText(a).apply {
+                            hint = "#0A84FF"
+                            inputType = InputType.TYPE_CLASS_TEXT
+                            setSingleLine(true)
+                            setText(String.format("#%06X", 0xFFFFFF and prefs.edgeCustomColor))
+                        }
+                        MaterialAlertDialogBuilder(a).setTitle("Custom edge colour").setView(input)
+                            .setPositiveButton("Apply") { _, _ ->
+                                val value = input.text.toString().trim().let { if (it.startsWith("#")) it else "#$it" }
+                                val parsed = runCatching { Color.parseColor(value) }.getOrNull()
+                                if (parsed != null) prefs.setInt(Prefs.EDGE_CUSTOM_COLOR, parsed)
+                                else toast("Enter a valid colour such as #0A84FF")
+                                build(PAGE_LOOK)
+                            }.setNegativeButton("Cancel", null).show()
+                    } else build(PAGE_LOOK)
+                }.setNegativeButton("Cancel", null).show()
+        })
+        slider(effects, "Edge lighting duration", Prefs.EDGE_DURATION, 1f, 10f, 4f, " s")
+        sw(effects, "Blur album art behind media controls", Prefs.BLUR_MEDIA_ART, false, "Uses Android's hardware-accelerated RenderEffect")
+
+        val spring = hig.section(column, "Liquid spring motion", "Tune how the pill expands and contracts. Android's reduced-motion setting still takes priority.")
+        slider(spring, "Spring stiffness", Prefs.SPRING_STIFFNESS, 200f, 1200f, 500f)
+        slider(spring, "Damping ratio", Prefs.SPRING_DAMPING, 40f, 120f, 72f, "%")
+
         val pop = hig.section(column, "Pop-ups", "How wide a pop-up opens and how big its text is. How long it stays open is under Behaviour → Preview time.")
         listOf("Narrow", "Standard", "Wide").forEachIndexed { i, label ->
             pop.add(hig.row(label, if (i == 1) "Default" else null, trailing = if (prefs.popupWidth == i) check() else null,

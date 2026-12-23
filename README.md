@@ -61,6 +61,7 @@ This app aims to be the clean alternative:
 | 📥 **Notification Inbox** | Every notification kept (encrypted, on-device) until you clear it: search, filters, OTP copy, ✨ Catch me up |
 | 🚫 **No double pop-ups** | Turn off system banners per app, or move notifications into the island; never pops twice |
 | 🎨 **Make it yours** | 7 themes, width, height, roundness, opacity, glow outline, animation speed, pop-up width and text size |
+| ✨ **Visual effects** | Optional notification edge lighting, blurred album-art media controls, and adjustable spring motion with reduced-motion support |
 | 📱 **Simple app** | A short first-run setup, then three tabs (Island, Modules, Settings) laid out the way iPhone settings are |
 | ⏻ **On/off switch** | Turn the island off and on from the app or a Quick Settings tile; your Inbox keeps working |
 | ♿ **Accessible** | Large-text ready, 48 dp touch targets, TalkBack labels, respects reduced motion and your "time to take action" setting |

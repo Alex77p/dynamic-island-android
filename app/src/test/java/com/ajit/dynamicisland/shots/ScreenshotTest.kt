@@ -248,6 +248,7 @@ class ScreenshotTest {
         override fun submitInput(text: String) {}
         override fun cancelInput() {}
         override val smartReplies = false
+        override val blurMediaArt = false
         override fun suggestReplies(input: ContentBinder.InputState) {}
     }
 

@@ -42,6 +42,9 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.animation.doOnEnd
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import androidx.core.view.isVisible
 import com.ajit.dynamicisland.R
 import com.ajit.dynamicisland.core.IslandAction
@@ -188,6 +191,8 @@ class IslandOverlay(
     private var curR = 0f
     private var bubbleW = 0
     private var animator: ValueAnimator? = null
+    private var springAnimator: SpringAnimation? = null
+    private var edgeAnimator: ValueAnimator? = null
     private var expandedId: String? = null
     private var stickyPeekId: String? = null
     private var preferredId: String? = null
@@ -301,6 +306,8 @@ class IslandOverlay(
     fun detach() {
         handler.removeCallbacksAndMessages(null)
         animator?.cancel()
+        springAnimator?.cancel()
+        edgeAnimator?.cancel()
         if (touchAttached) try { wm.removeView(touchView) } catch (_: Exception) {}
         if (attached) try { wm.removeView(root) } catch (_: Exception) {}
         attached = false; touchAttached = false
@@ -647,6 +654,30 @@ class IslandOverlay(
         (bubbleCircle.background as? GradientDrawable)?.setColor(col)
     }
 
+    private fun pulseEdgeLighting(a: IslandActivity) {
+        if (!prefs.edgeLighting || !attached || reducedMotion()) return
+        edgeAnimator?.cancel()
+        val totalDuration = prefs.edgeDuration * 1000L
+        val mode = prefs.edgeColorMode
+        edgeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = (totalDuration / 3L).coerceAtLeast(250L)
+            repeatCount = 2
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener { animation ->
+                val pulse = kotlin.math.abs(kotlin.math.sin(animation.animatedFraction * Math.PI)).toFloat()
+                val color = when (mode) {
+                    "rainbow" -> Color.HSVToColor(255, floatArrayOf((animation.animatedFraction * 360f) % 360f, 0.9f, 1f))
+                    "custom" -> prefs.edgeCustomColor
+                    else -> Colors.vivid(a.image) ?: a.accent
+                }
+                val alpha = (110 + 145 * pulse).roundToInt().coerceIn(0, 255)
+                pillBg.setStroke(dp(1.5f + 2.5f * pulse), (color and 0x00FFFFFF) or (alpha shl 24))
+            }
+            doOnEnd { applyLook(primary) }
+            start()
+        }
+    }
+
     private fun applyPill(w: Int, h: Int, r: Float) {
         val lp = pill.layoutParams ?: LinearLayout.LayoutParams(w, h)
         lp.width = w; lp.height = h
@@ -657,6 +688,7 @@ class IslandOverlay(
 
     private fun animateTo(w: Int, h: Int, r: Float) {
         animator?.cancel()
+        springAnimator?.cancel()
         val fw = curW; val fh = curH; val fr = curR
         if (fw == w && fh == h) {
             applyPill(w, h, r); curR = r
@@ -665,23 +697,40 @@ class IslandOverlay(
         }
         val slack = dp(24)
         setWindow(max(fw, w) + slack, max(fh, h) + slack)
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = (560 / prefs.animSpeed).roundToInt().toLong()
-            // Reduced motion: no springy overshoot, just a short straight resize.
-            interpolator = if (reducedMotion()) android.view.animation.DecelerateInterpolator() else SpringInterpolator()
-            addUpdateListener {
-                val t = it.animatedValue as Float
-                curW = (fw + (w - fw) * t).roundToInt().coerceAtLeast(1)
-                curH = (fh + (h - fh) * t).roundToInt().coerceAtLeast(1)
-                curR = fr + (r - fr) * t
-                applyPill(curW, curH, curR)
+
+        fun update(t: Float) {
+            curW = (fw + (w - fw) * t).roundToInt().coerceAtLeast(1)
+            curH = (fh + (h - fh) * t).roundToInt().coerceAtLeast(1)
+            curR = fr + (r - fr) * t
+            applyPill(curW, curH, curR)
+        }
+        fun finish() {
+            curW = w; curH = h; curR = r
+            applyPill(w, h, r)
+            setWindow(w, h)
+        }
+
+        if (reducedMotion()) {
+            // Respect Android's reduced-motion preference with a short, non-overshooting resize.
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = (240 / prefs.animSpeed).roundToInt().toLong()
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { update(it.animatedValue as Float) }
+                doOnEnd { finish() }
+                start()
             }
-            doOnEnd {
-                curW = w; curH = h; curR = r
-                applyPill(w, h, r)
-                setWindow(w, h)
+        } else {
+            // A single spring progress value keeps width, height and corner radius in sync.
+            val holder = FloatValueHolder(0f)
+            springAnimator = SpringAnimation(holder).apply {
+                spring = SpringForce(1f).apply {
+                    stiffness = prefs.springStiffness.toFloat()
+                    dampingRatio = prefs.springDampingRatio
+                }
+                addUpdateListener { _, value, _ -> update(value) }
+                addEndListener { _, canceled, _, _ -> if (!canceled) finish() }
+                start()
             }
-            start()
         }
     }
 
@@ -859,10 +908,11 @@ class IslandOverlay(
 
     fun onPeek(id: String) {
         IslandDebug.lastPeek = "$id (blocked)"
-        if (!prefs.peek || input != null) return
         val a = IslandRepository.get(id) ?: return
         if (!isVisible(a) || hiddenByEnvironment() && a.kind != Kind.CALL) return
-        IslandDebug.lastPeek = "$id ${a.kind}" 
+        pulseEdgeLighting(a)
+        if (!prefs.peek || input != null) return
+        IslandDebug.lastPeek = "$id ${a.kind}"
         // Don't steal the island from something the user opened themselves (except calls).
         if (expandedId != null && expandedId != id && stickyPeekId == null && a.kind != Kind.CALL) return
         expandedId = id
@@ -1222,6 +1272,9 @@ class IslandOverlay(
 
     override val smartReplies: Boolean
         get() = prefs.smartReplies && com.ajit.dynamicisland.sdk.ai.AiClient.isTrusted(ctx)
+
+    override val blurMediaArt: Boolean
+        get() = prefs.blurMediaArt
 
     override fun suggestReplies(input: ContentBinder.InputState) {
         val (from, msg) = input.replyTo ?: return
