@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.3 (23 Dec 2026): Visual effects and spring controls
+- **Notification edge lighting:** optional animated border pulses for new activities, with activity-colour, rainbow or custom colour modes and an adjustable duration.
+- **Blurred media artwork:** optional Android 12+ hardware-rendered album-art backdrop behind expanded playback controls, with a dark scrim for legibility.
+- **Tunable pill motion:** native spring animation with stiffness and damping controls; Android's reduced-motion preference continues to use a short, non-overshooting transition.
+- All effects are opt-in and the core app remains offline.
+
 ## 2.4.2 (12 Dec 2026): The island stays put, and a slimmer pill
 Fixes from [issue #5](https://github.com/ajitpal/dynamic-island-android/issues/5) (Redmi Note 14, Android 15) and [issue #3](https://github.com/ajitpal/dynamic-island-android/issues/3) (Galaxy S24 Ultra, Android 17).
 - **Fixed: the island jumped sideways and back when you tapped, expanded or closed it** (and when something new came in). The island's window was moved and resized on every change, and Android showed the old picture in the new place for a frame before it redrew: a shiver or flicker. The island is now drawn in a window that never moves sideways (only its height changes, from the top), and an invisible window the size of the island takes the touches and hands them on, so the status bar around the island still works as before.
