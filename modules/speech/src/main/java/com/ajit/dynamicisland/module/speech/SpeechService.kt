@@ -9,8 +9,6 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import com.ajit.dynamicisland.sdk.HostVerifier
-import com.ajit.dynamicisland.sdk.IslandContract
 import com.ajit.dynamicisland.sdk.speech.ISpeechCallback
 import com.ajit.dynamicisland.sdk.speech.ISpeechEngine
 import com.ajit.dynamicisland.sdk.speech.SpeechContract
@@ -56,15 +54,17 @@ class SpeechService : Service() {
 }
 
 object Callers {
-    /** Same signing key as this app, or a trusted Dynamic Island release key. */
+    /** First-party apps are signed with the same fork-specific release key as this module. */
     fun allowed(ctx: Context, uid: Int): String? {
         val pm = ctx.packageManager
         val pkgs = pm.getPackagesForUid(uid) ?: return null
-        return pkgs.firstOrNull { p ->
-            pm.checkSignatures(ctx.packageName, p) == PackageManager.SIGNATURE_MATCH ||
-                IslandContract.TRUSTED_HOST_CERTS.any { hex ->
-                    try { pm.hasSigningCertificate(p, HostVerifier.hexToBytes(hex), PackageManager.CERT_INPUT_SHA256) } catch (e: Exception) { false }
-                }
+        return pkgs.firstOrNull { packageName ->
+            try {
+                packageName != ctx.packageName &&
+                    pm.checkSignatures(ctx.packageName, packageName) == PackageManager.SIGNATURE_MATCH
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 }
