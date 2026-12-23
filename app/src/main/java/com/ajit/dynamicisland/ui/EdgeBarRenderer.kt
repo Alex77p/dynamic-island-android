@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -20,15 +21,15 @@ import com.ajit.dynamicisland.sdk.EdgeBarEntry
 import kotlin.math.roundToInt
 
 /**
- * Host-owned Edge Bar surface. It deliberately accepts only the SDK's bounded package entries;
- * modules never supply Views, Intents, window flags, or arbitrary components.
- *
- * Milestone 4.2 owns rendering and motion. Gesture recognition and item activation are added in
- * later milestones, so this window is non-touchable for now.
+ * Host-owned Edge Bar surface. Modules contribute only bounded package entries; the trusted
+ * AccessibilityService owns the accessibility-overlay window and its lifecycle.
  */
 class EdgeBarRenderer(context: Context) {
+    // Keep the service context for WindowManager: an application context does not carry the
+    // AccessibilityService window token needed for TYPE_ACCESSIBILITY_OVERLAY.
+    private val serviceContext = context
     private val app = context.applicationContext
-    private val wm = app.getSystemService(WindowManager::class.java)
+    private val wm = serviceContext.getSystemService(WindowManager::class.java)
     private fun dp(value: Float) = (value * app.resources.displayMetrics.density).roundToInt()
     private fun dp(value: Int) = dp(value.toFloat())
 
@@ -50,6 +51,17 @@ class EdgeBarRenderer(context: Context) {
         }
         elevation = dp(18).toFloat()
         clipToOutline = true
+    }
+    private val rows = LinearLayout(app).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+    private val scroll = ScrollView(app).apply {
+        isFillViewport = false
+        clipToPadding = false
+        overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        addView(rows, ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ))
     }
 
     private val params = WindowManager.LayoutParams(
@@ -75,8 +87,6 @@ class EdgeBarRenderer(context: Context) {
     private var entries: List<EdgeBarEntry> = emptyList()
 
     init {
-        val column = LinearLayout.LayoutParams(panelWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        root.addView(panel, FrameLayout.LayoutParams(column.width, column.height, Gravity.END or Gravity.CENTER_VERTICAL))
         panel.addView(TextView(app).apply {
             text = "APPS"
             textSize = 11f
@@ -95,19 +105,34 @@ class EdgeBarRenderer(context: Context) {
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
             topMargin = dp(7); bottomMargin = dp(10)
         })
+        panel.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        root.addView(panel, FrameLayout.LayoutParams(
+            panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL
+        ))
         rebuildRows()
     }
 
     fun attach() {
         if (attached) return
         val metrics = wm.maximumWindowMetrics
-        panelWidth = minOf(dp(304), (metrics.bounds.width() * 0.84f).roundToInt()).coerceAtLeast(dp(240))
-        val lp = panel.layoutParams as FrameLayout.LayoutParams
-        lp.width = panelWidth
-        panel.layoutParams = lp
-        params.width = panelWidth + dp(16)
-        params.height = metrics.bounds.height()
+        val screenWidth = metrics.bounds.width()
+        val screenHeight = metrics.bounds.height()
+        val horizontalMargin = dp(8)
+        // Never let the panel exceed the available display width, including on compact devices.
+        panelWidth = (screenWidth - horizontalMargin * 2).coerceAtLeast(dp(1))
+            .coerceAtMost(minOf(dp(304), (screenWidth * 0.84f).roundToInt()))
+        val maxPanelHeight = (screenHeight * 0.76f).roundToInt().coerceAtLeast(dp(1))
+        scroll.layoutParams = (scroll.layoutParams as LinearLayout.LayoutParams).apply {
+            height = maxPanelHeight - dp(105)
+        }
+        (panel.layoutParams as FrameLayout.LayoutParams).width = panelWidth
+        panel.requestLayout()
+        params.width = (panelWidth + horizontalMargin * 2).coerceAtMost(screenWidth)
+        params.height = screenHeight
         try {
+            // Use the AccessibilityService-backed WindowManager, not applicationContext's.
             wm.addView(root, params)
             attached = true
             root.translationX = panelWidth + dp(24).toFloat()
@@ -128,6 +153,7 @@ class EdgeBarRenderer(context: Context) {
     fun show() {
         if (!attached || shown || entries.isEmpty()) return
         shown = true
+        root.animate().cancel()
         root.visibility = View.VISIBLE
         root.alpha = 0f
         root.scaleX = 0.985f
@@ -153,6 +179,7 @@ class EdgeBarRenderer(context: Context) {
     fun hide() {
         if (!attached || !shown) return
         shown = false
+        root.animate().cancel()
         motion?.cancel()
         val target = panelWidth + dp(24).toFloat()
         if (reducedMotion()) {
@@ -184,18 +211,26 @@ class EdgeBarRenderer(context: Context) {
 
     private fun reducedMotion(): Boolean =
         !android.animation.ValueAnimator.areAnimatorsEnabled() ||
-            android.provider.Settings.Global.getFloat(
-                app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-            ) == 0f
+            runCatching {
+                android.provider.Settings.Global.getFloat(
+                    app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+                ) == 0f
+            }.getOrDefault(false)
 
     private fun rebuildRows() {
-        while (panel.childCount > 3) panel.removeViewAt(3)
+        rows.removeAllViews()
         entries.forEach { entry ->
-            val launchIntent = try { app.packageManager.getLaunchIntentForPackage(entry.packageName) } catch (_: Exception) { null }
+            val launchIntent = try {
+                app.packageManager.getLaunchIntentForPackage(entry.packageName)
+            } catch (_: Exception) { null }
             if (launchIntent == null) return@forEach
-            val label = try { app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(entry.packageName, 0)).toString() }
-                catch (_: Exception) { entry.label }
-            val icon = try { app.packageManager.getApplicationIcon(entry.packageName) } catch (_: Exception) { null }
+            val label = try {
+                app.packageManager.getApplicationLabel(
+                    app.packageManager.getApplicationInfo(entry.packageName, 0)
+                ).toString()
+            } catch (_: Exception) { entry.label }
+            val icon = try { app.packageManager.getApplicationIcon(entry.packageName) }
+                catch (_: Exception) { null }
             val row = LinearLayout(app).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -220,12 +255,14 @@ class EdgeBarRenderer(context: Context) {
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(dp(13), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            panel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)).apply {
+            rows.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
+            ).apply {
                 topMargin = dp(5); bottomMargin = dp(5)
             })
         }
-        if (panel.childCount == 3) {
-            panel.addView(TextView(app).apply {
+        if (rows.childCount == 0) {
+            rows.addView(TextView(app).apply {
                 text = "Add apps from your Edge Bar module"
                 textSize = 13f
                 setTextColor(0xFFB8C0CC.toInt())
