@@ -1,0 +1,219 @@
+package com.ajit.dynamicisland.ui
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
+import com.ajit.dynamicisland.sdk.EdgeBarContract
+import com.ajit.dynamicisland.sdk.EdgeBarEntry
+import kotlin.math.roundToInt
+
+/**
+ * Host-owned Edge Bar surface. It deliberately accepts only the SDK's bounded package entries;
+ * modules never supply Views, Intents, window flags, or arbitrary components.
+ *
+ * Milestone 4.2 owns rendering and motion. Gesture recognition and item activation are added in
+ * later milestones, so this window is non-touchable for now.
+ */
+class EdgeBarRenderer(context: Context) {
+    private val app = context.applicationContext
+    private val wm = app.getSystemService(WindowManager::class.java)
+    private fun dp(value: Float) = (value * app.resources.displayMetrics.density).roundToInt()
+    private fun dp(value: Int) = dp(value.toFloat())
+
+    private val root = FrameLayout(app).apply {
+        clipChildren = false
+        clipToPadding = false
+        visibility = View.GONE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val panel = LinearLayout(app).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(18), dp(16), dp(18))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xF0262A33.toInt(), 0xE6191D25.toInt())
+        ).apply {
+            cornerRadius = dp(30).toFloat()
+            setStroke(dp(1), 0x38FFFFFF)
+        }
+        elevation = dp(18).toFloat()
+        clipToOutline = true
+    }
+
+    private val params = WindowManager.LayoutParams(
+        1, 1,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        android.graphics.PixelFormat.TRANSLUCENT
+    ).apply {
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        title = "DynamicIslandEdgeBar"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+        }
+    }
+
+    private var attached = false
+    private var shown = false
+    private var panelWidth = dp(288)
+    private var motion: SpringAnimation? = null
+    private var entries: List<EdgeBarEntry> = emptyList()
+
+    init {
+        val column = LinearLayout.LayoutParams(panelWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        root.addView(panel, FrameLayout.LayoutParams(column.width, column.height, Gravity.END or Gravity.CENTER_VERTICAL))
+        panel.addView(TextView(app).apply {
+            text = "APPS"
+            textSize = 11f
+            letterSpacing = 0.14f
+            setTextColor(0xFF9BA5B5.toInt())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(22)))
+        panel.addView(TextView(app).apply {
+            text = "Quick access"
+            textSize = 21f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34)))
+        panel.addView(View(app).apply {
+            setBackgroundColor(0x28FFFFFF)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            topMargin = dp(7); bottomMargin = dp(10)
+        })
+        rebuildRows()
+    }
+
+    fun attach() {
+        if (attached) return
+        val metrics = wm.maximumWindowMetrics
+        panelWidth = minOf(dp(304), (metrics.bounds.width() * 0.84f).roundToInt()).coerceAtLeast(dp(240))
+        val lp = panel.layoutParams as FrameLayout.LayoutParams
+        lp.width = panelWidth
+        panel.layoutParams = lp
+        params.width = panelWidth + dp(16)
+        params.height = metrics.bounds.height()
+        try {
+            wm.addView(root, params)
+            attached = true
+            root.translationX = panelWidth + dp(24).toFloat()
+        } catch (_: Exception) {
+            attached = false
+        }
+    }
+
+    fun submit(value: List<EdgeBarEntry>) {
+        val bounded = value.take(EdgeBarContract.MAX_ENTRIES)
+        if (entries == bounded) return
+        entries = bounded
+        rebuildRows()
+    }
+
+    /** Called by the gesture controller in milestone 4.3. */
+    fun show() {
+        if (!attached || shown || entries.isEmpty()) return
+        shown = true
+        root.visibility = View.VISIBLE
+        root.alpha = 0f
+        root.scaleX = 0.985f
+        root.scaleY = 0.985f
+        root.translationX = panelWidth + dp(24).toFloat()
+        motion?.cancel()
+        motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, 0f).apply {
+            spring = SpringForce(0f).apply {
+                stiffness = 520f
+                dampingRatio = 0.88f
+            }
+            start()
+        }
+        root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190L).start()
+    }
+
+    /** Called by the gesture controller in milestone 4.3. */
+    fun hide() {
+        if (!attached || !shown) return
+        shown = false
+        motion?.cancel()
+        motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, panelWidth + dp(24).toFloat()).apply {
+            spring = SpringForce(panelWidth + dp(24).toFloat()).apply {
+                stiffness = 560f
+                dampingRatio = 0.92f
+            }
+            addEndListener { _, canceled, _, _ ->
+                if (!canceled && !shown) root.visibility = View.GONE
+            }
+            start()
+        }
+        root.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f).setDuration(150L).start()
+    }
+
+    fun detach() {
+        motion?.cancel()
+        root.animate().cancel()
+        if (attached) runCatching { wm.removeView(root) }
+        attached = false
+        shown = false
+    }
+
+    private fun rebuildRows() {
+        while (panel.childCount > 3) panel.removeViewAt(3)
+        entries.forEach { entry ->
+            val launchIntent = try { app.packageManager.getLaunchIntentForPackage(entry.packageName) } catch (_: Exception) { null }
+            if (launchIntent == null) return@forEach
+            val label = try { app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(entry.packageName, 0)).toString() }
+                catch (_: Exception) { entry.label }
+            val icon = try { app.packageManager.getApplicationIcon(entry.packageName) } catch (_: Exception) { null }
+            val row = LinearLayout(app).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(7), dp(7), dp(8), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(0x12FFFFFF)
+                    cornerRadius = dp(17).toFloat()
+                }
+                minimumHeight = dp(62)
+            }
+            val image = ImageView(app).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            row.addView(image, LinearLayout.LayoutParams(dp(42), dp(42)))
+            row.addView(TextView(app).apply {
+                text = label.take(48)
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(13), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            panel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)).apply {
+                topMargin = dp(5); bottomMargin = dp(5)
+            })
+        }
+        if (panel.childCount == 3) {
+            panel.addView(TextView(app).apply {
+                text = "Add apps from your Edge Bar module"
+                textSize = 13f
+                setTextColor(0xFFB8C0CC.toInt())
+                gravity = Gravity.CENTER
+                setPadding(0, dp(16), 0, dp(16))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64)))
+        }
+    }
+}
