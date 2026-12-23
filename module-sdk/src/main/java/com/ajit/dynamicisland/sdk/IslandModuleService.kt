@@ -54,6 +54,15 @@ abstract class IslandModuleService : Service() {
         override fun removeTile() {
             try { host?.removeTile() } catch (e: Exception) { Log.w(TAG, "removeTile failed", e) }
         }
+        /** API 3: publish explicitly selected app entries for host-owned Edge Bar rendering. */
+        override fun setEdgeBar(entries: List<EdgeBarEntry>) {
+            try { host?.setEdgeBar(EdgeBarPayload.create(entries)) }
+            catch (e: Exception) { Log.w(TAG, "Edge Bar update rejected", e) }
+        }
+        /** API 3: remove this module's Edge Bar contribution. */
+        override fun clearEdgeBar() {
+            try { host?.clearEdgeBar() } catch (e: Exception) { Log.w(TAG, "Edge Bar clear failed", e) }
+        }
     }
 
     open fun onIslandConnected() {}
@@ -139,6 +148,10 @@ interface IslandClient {
     /** API 2: this module's tile on the app's Island tab. No-op on older islands. */
     fun postTile(tile: IslandTile)
     fun removeTile()
+    /** API 3: publish a bounded list of explicitly selected apps. */
+    fun setEdgeBar(entries: List<EdgeBarEntry>)
+    /** API 3: remove this module's Edge Bar contribution. */
+    fun clearEdgeBar()
 }
 
 /**
