@@ -37,7 +37,7 @@ jobs:
             fi
           done
           umask 077
-          printf '%s' "$SIGNING_KEY" | base64 --decode > release.jks
+          python3 tools/restore_keystore.py release.jks
           python3 - <<'PY'
           import os
           from pathlib import Path
