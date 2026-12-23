@@ -3,12 +3,10 @@ package com.ajit.dynamicisland.module.ai
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.util.Log
-import com.ajit.dynamicisland.sdk.HostVerifier
 import com.ajit.dynamicisland.sdk.IslandContract
 import com.ajit.dynamicisland.sdk.ai.AiContract
 import com.ajit.dynamicisland.sdk.ai.IAiCallback
@@ -65,15 +63,17 @@ class AiEngineService : Service() {
 }
 
 object Callers {
-    /** Same signing key as this engine, or a trusted Dynamic Island release key. */
+    /** Only the host app, signed with the same release key as this engine, may call it. */
     fun allowed(ctx: Context, uid: Int): String? {
         val pm = ctx.packageManager
         val pkgs = pm.getPackagesForUid(uid) ?: return null
-        return pkgs.firstOrNull { p ->
-            pm.checkSignatures(ctx.packageName, p) == PackageManager.SIGNATURE_MATCH ||
-                IslandContract.TRUSTED_HOST_CERTS.any { hex ->
-                    try { pm.hasSigningCertificate(p, HostVerifier.hexToBytes(hex), PackageManager.CERT_INPUT_SHA256) } catch (e: Exception) { false }
-                }
+        if (IslandContract.HOST_PACKAGE !in pkgs) return null
+        return try {
+            if (pm.checkSignatures(ctx.packageName, IslandContract.HOST_PACKAGE) ==
+                android.content.pm.PackageManager.SIGNATURE_MATCH
+            ) IslandContract.HOST_PACKAGE else null
+        } catch (_: Exception) {
+            null
         }
     }
 }
