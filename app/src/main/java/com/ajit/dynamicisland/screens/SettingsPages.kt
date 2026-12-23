@@ -44,6 +44,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             PAGE_SMART -> smart()
             PAGE_POPUPS -> popups()
             PAGE_GESTURES -> gestures()
+            PAGE_HARDWARE_KEYS -> hardwareKeys()
             PAGE_DIAGNOSTICS -> diagnostics()
         }
     }
@@ -347,6 +348,58 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             .forEach { (g, d) -> e.add(hig.row(g, d)) }
     }
 
+    // ---- Hardware keys ----
+    private fun hardwareKeys() {
+        val enabled = prefs.sp.getBoolean(Prefs.HARDWARE_KEYS_ENABLED, false)
+        val keyCode = prefs.sp.getInt(Prefs.HARDWARE_KEYS_CODE, android.view.KeyEvent.KEYCODE_UNKNOWN)
+        val action = prefs.sp.getString(Prefs.HARDWARE_KEYS_ACTION, IslandAccessibilityService.ACTION_TOGGLE_ISLAND)
+            ?: IslandAccessibilityService.ACTION_TOGGLE_ISLAND
+        val keyName = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> "Volume up"
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> "Volume down"
+            else -> "Not selected"
+        }
+        val actionName = when (action) {
+            IslandAccessibilityService.ACTION_OPEN_APP -> "Open Dynamic Island"
+            else -> "Toggle Dynamic Island"
+        }
+        val info = hig.section(column, "Hardware key remapping",
+            "Optional accessibility feature. It is off by default and only handles the one volume key you select. Other keys pass through. Dynamic Island does not read screen content.")
+        info.add(hig.toggle("Enable hardware key remapping", enabled,
+            "You must also enable Dynamic Island in Android's Accessibility settings.") {
+            prefs.set(Prefs.HARDWARE_KEYS_ENABLED, it)
+            build(PAGE_HARDWARE_KEYS)
+        })
+        val mapping = hig.section(column, "Mapping", "Volume-key remapping can interfere with normal volume adjustment. Choose deliberately; the default is disabled.")
+        mapping.add(hig.nav("Hardware key", value = keyName) {
+            val labels = arrayOf("Volume up", "Volume down")
+            val codes = intArrayOf(android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            MaterialAlertDialogBuilder(a).setTitle("Choose a key")
+                .setSingleChoiceItems(labels, codes.indexOf(keyCode).coerceAtLeast(-1)) { dialog, which ->
+                    prefs.sp.edit().putInt(Prefs.HARDWARE_KEYS_CODE, codes[which]).apply()
+                    dialog.dismiss()
+                    build(PAGE_HARDWARE_KEYS)
+                }.setNegativeButton("Cancel", null).show()
+        })
+        mapping.add(hig.nav("Action", value = actionName) {
+            val labels = arrayOf("Toggle Dynamic Island", "Open Dynamic Island")
+            val values = arrayOf(IslandAccessibilityService.ACTION_TOGGLE_ISLAND, IslandAccessibilityService.ACTION_OPEN_APP)
+            val selected = values.indexOf(action).coerceAtLeast(0)
+            MaterialAlertDialogBuilder(a).setTitle("Choose an action")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    prefs.sp.edit().putString(Prefs.HARDWARE_KEYS_ACTION, values[which]).apply()
+                    dialog.dismiss()
+                    build(PAGE_HARDWARE_KEYS)
+                }.setNegativeButton("Cancel", null).show()
+        })
+        val setup = hig.section(column, "Android permission",
+            "Android requires you to enable the accessibility service yourself. This app cannot enable it for you. The service keeps screen-content access disabled. Some manufacturers may restrict key delivery.")
+        setup.add(hig.action("Open Accessibility Settings") {
+            runCatching { a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .onFailure { toast("Couldn't open Accessibility Settings") }
+        })
+    }
+
     // ---- Diagnostics ----
     private fun diagnostics() {
         val acts = IslandRepository.activities.value.values
@@ -376,9 +429,9 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
     companion object {
         const val PAGE_LOOK = "look"; const val PAGE_SHOWS = "shows"; const val PAGE_BEHAVIOUR = "behaviour"; const val PAGE_APPS = "apps"
         const val PAGE_TOOLS = "tools"; const val PAGE_INBOX = "inbox"; const val PAGE_SMART = "smart"; const val PAGE_POPUPS = "popups"
-        const val PAGE_GESTURES = "gestures"; const val PAGE_DIAGNOSTICS = "diagnostics"
+        const val PAGE_GESTURES = "gestures"; const val PAGE_DIAGNOSTICS = "diagnostics"; const val PAGE_HARDWARE_KEYS = "hardware_keys"
         val TITLES = mapOf(PAGE_LOOK to "Look and fit", PAGE_SHOWS to "What shows", PAGE_BEHAVIOUR to "Behaviour", PAGE_APPS to "Apps",
             PAGE_TOOLS to "Island tools", PAGE_INBOX to "Inbox", PAGE_SMART to "Smart Inbox", PAGE_POPUPS to "Duplicate pop-ups",
-            PAGE_GESTURES to "Gestures", PAGE_DIAGNOSTICS to "Diagnostics")
+            PAGE_GESTURES to "Gestures", PAGE_DIAGNOSTICS to "Diagnostics", PAGE_HARDWARE_KEYS to "Hardware keys")
     }
 }
