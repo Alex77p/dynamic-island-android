@@ -90,6 +90,15 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 
 ## Implementation sequence
 
+### Milestone 4.2 — Host renderer
+
+**Implemented on the Phase 4 branch; CI and device validation pending.**
+
+- Keeps the AccessibilityService context for `WindowManager` so the host uses its accessibility-overlay window token; application context is limited to package/resource work.
+- Bounds panel width to the available display width and constrains the app list to a scrollable viewport for up to 12 entries.
+- Cancels competing property/spring animations when reversing visibility, and guards reduced-motion settings reads.
+- Renderer remains non-touchable until milestone 4.3 supplies safe activation and dismissal.
+
 ### Milestone 4.1 — SDK architecture and contract
 
 **Status: implemented on the Phase 4 branch; CI and review pending.**
