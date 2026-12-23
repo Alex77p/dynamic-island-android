@@ -386,6 +386,7 @@ object ModuleRegistry {
 
     private fun clearCards(c: Conn) {
         c.tile = null
+        c.edgeBarPayload = null
         c.cards.toList().forEach { IslandRepository.remove(activityId(c.info.pkg, it)) }
         c.cards.clear()
     }
