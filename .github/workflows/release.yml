@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag like v1.9.0 to build every APK, sign it with the release key from repository secrets,
 # and publish a GitHub release whose notes come from CHANGELOG.md.
-# Secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD (see docs/RELEASING.md).
+# Uses the same fork-owned signing secrets as Android CI and the signed module catalogue (see docs/RELEASING.md).
 on:
   push:
     tags: [ 'v*' ]
@@ -24,25 +24,67 @@ jobs:
         run: python3 tools/gen_docs.py --check && python3 tools/check_release.py
       - name: Restore the signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Signing secrets are missing. Modules only trust a release-signed island, so an unsigned release is not published. See docs/RELEASING.md."
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
-          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+          set -euo pipefail
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$SIGNING_KEY" | base64 --decode > release.jks
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def escape(value):
+              return (value.replace("\\", "\\\\")
+                           .replace("\n", "\\n")
+                           .replace("\r", "\\r")
+                           .replace(":", "\\:")
+                           .replace("=", "\\=")
+                           .replace("#", "\\#")
+                           .replace("!", "\\!")
+                           .replace(" ", "\\ "))
+
+          values = {
+              "storeFile": "release.jks",
+              "storePassword": os.environ["KEY_STORE_PASSWORD"],
+              "keyAlias": os.environ["ALIAS"],
+              "keyPassword": os.environ["KEY_PASSWORD"],
+          }
+          Path("keystore.properties").write_text(
+              "".join(f"{key}={escape(value)}\n" for key, value in values.items()),
+              encoding="utf-8",
+          )
+          PY
+          keytool -list -keystore release.jks -storepass "$KEY_STORE_PASSWORD" -alias "$ALIAS" >/dev/null
       - name: Build signed APKs
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - name: Collect APKs and release notes
         run: python3 tools/collect_release.py "${GITHUB_REF_NAME#v}" dist
-      - name: Verify the signing certificate
+      - name: Verify every APK uses this fork's release certificate
+        env:
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
         run: |
-          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
-          for f in dist/*.apk; do $APKSIGNER verify --print-certs "$f" | grep -q 12178c6a653dd8e19c2414b0f4375270706820c14b0fc42bc5137c44d5416501 || { echo "::error::$f is not signed with the release key"; exit 1; }; done
+          set -euo pipefail
+          EXPECTED_CERT_SHA256="$(keytool -exportcert -keystore release.jks -storepass "$KEY_STORE_PASSWORD" -alias "$ALIAS" | sha256sum | awk '{print $1}')"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$EXPECTED_CERT_SHA256"
+          test -x "$APKSIGNER"
+          for f in dist/*.apk; do
+            ACTUAL_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$f" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' | tr -d ':')"
+            if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+              echo "::error::$f is not signed with this repository's configured release key"
+              exit 1
+            fi
+          done
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

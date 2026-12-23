@@ -14,7 +14,7 @@ class ReleaseTest {
     @Test fun parsesAndBuildsDownloadUrl() {
         val r = Release.parse(json(app("com.ajit.dynamicisland", 17, "DynamicIsland-v1.10.0.apk")))
         assertEquals("1.10.0", r.version)
-        assertEquals("https://github.com/ajitpal/dynamic-island-android/releases/download/v1.10.0/DynamicIsland-v1.10.0.apk", r.downloadUrl(r.apps.single()))
+        assertEquals("https://github.com/Alex77p/dynamic-island-android/releases/download/v1.10.0/DynamicIsland-v1.10.0.apk", r.downloadUrl(r.apps.single()))
     }
 
     @Test fun onlyInstalledAndOlderAppsAreOffered() {

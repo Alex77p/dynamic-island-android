@@ -44,7 +44,7 @@ data class Release(val version: String, val tag: String, val notes: String, val 
 data class Update(val app: Release.App, val installedVersion: String, val installedCode: Long)
 
 object Repo {
-    const val OWNER_REPO = "ajitpal/dynamic-island-android"
+    const val OWNER_REPO = "Alex77p/dynamic-island-android"
     /** GitHub redirects this to the newest release's asset; no API key or rate limit involved. */
     const val MANIFEST_URL = "https://github.com/$OWNER_REPO/releases/latest/download/update.json"
     const val RELEASES_PAGE = "https://github.com/$OWNER_REPO/releases/latest"

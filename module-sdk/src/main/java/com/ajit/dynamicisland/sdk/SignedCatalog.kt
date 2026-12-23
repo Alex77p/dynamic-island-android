@@ -27,7 +27,7 @@ object SignedCatalog {
     const val FILE = "catalog.json"
     const val SIG_FILE = "catalog.json.sig"
     /** Where the website publishes the signed catalogue (GitHub Pages, rebuilt on every push to main). */
-    const val URL = "https://ajitpal.github.io/dynamic-island-android/catalog.json"
+    const val URL = "https://alex77p.github.io/dynamic-island-android/catalog.json"
     /** The Updater shares the files it downloaded with the island through this read-only provider. */
     const val PROVIDER_AUTHORITY = "com.ajit.dynamicisland.module.updater.catalog"
     const val MAX_BYTES = 256 * 1024

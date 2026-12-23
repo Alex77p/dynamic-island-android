@@ -7,7 +7,6 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import com.ajit.dynamicisland.sdk.HostVerifier
 import com.ajit.dynamicisland.sdk.IslandContract
 import java.io.File
 import java.net.HttpURLConnection
@@ -185,12 +184,26 @@ object Updater {
             ?: throw SecurityException("The download isn't a valid app.")
         if (info.packageName != a.pkg) throw SecurityException("The download is a different app than expected.")
         if (info.longVersionCode != a.versionCode) throw SecurityException("The download has an unexpected version.")
-        val newCert = info.signingInfo?.apkContentsSigners?.firstOrNull()?.let { sha256(it.toByteArray()) }
-            ?: throw SecurityException("The download isn't signed.")
-        val installed = pm.getPackageInfo(a.pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners?.firstOrNull()?.let { sha256(it.toByteArray()) }
+        val certificate = info.signingInfo?.apkContentsSigners?.singleOrNull()?.toByteArray()
+            ?: throw SecurityException("The download must have exactly one signing certificate.")
+        val certificateDigest = MessageDigest.getInstance("SHA-256").digest(certificate)
+        val newCert = certificateDigest.joinToString("") { "%02x".format(it) }
+        val installed = pm.getPackageInfo(a.pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners?.singleOrNull()?.let { sha256(it.toByteArray()) }
         if (newCert != installed) throw KeyMismatch("The installed ${a.name} is signed with a different key (for example a test build), so it can't be updated here. Uninstall it and install the release from GitHub.")
-        if (IslandContract.TRUSTED_HOST_CERTS.none { HostVerifier.hexToBytes(it).contentEquals(HostVerifier.hexToBytes(newCert)) })
-            throw SecurityException("The download isn't signed with the Dynamic Island release key.")
+
+        // The release must also match the signing identity currently trusted by this fork's host.
+        // This replaces an upstream-only certificate allowlist with the installed host's certificate
+        // history, so independently signed forks can safely verify their own releases.
+        val trustedByHost = try {
+            pm.hasSigningCertificate(
+                IslandContract.HOST_PACKAGE,
+                certificateDigest,
+                PackageManager.CERT_INPUT_SHA256,
+            )
+        } catch (_: Exception) {
+            false
+        }
+        if (!trustedByHost) throw SecurityException("The download isn't signed with this Dynamic Island fork's release key.")
     }
 
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
