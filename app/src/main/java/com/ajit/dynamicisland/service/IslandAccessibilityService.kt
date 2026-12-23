@@ -3,6 +3,7 @@ package com.ajit.dynamicisland.service
 import android.accessibilityservice.AccessibilityService
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import com.ajit.dynamicisland.core.IslandRepository
@@ -29,10 +30,44 @@ class IslandAccessibilityService : AccessibilityService() {
     private var monitor: SystemEventMonitor? = null
     private var scope: CoroutineScope? = null
     private val ignoredPackages = mutableSetOf("com.android.systemui")
+    private var consumedKeyCode: Int? = null
+
+    private fun updateKeyFiltering() {
+        if (!::prefs.isInitialized) return
+        val key = prefs.sp.getInt(Prefs.HARDWARE_KEYS_CODE, KeyEvent.KEYCODE_UNKNOWN)
+        val enabled = prefs.sp.getBoolean(Prefs.HARDWARE_KEYS_ENABLED, false) && key in SUPPORTED_KEYS
+        val info = serviceInfo ?: return
+        val flag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val flags = if (enabled) info.flags or flag else info.flags and flag.inv()
+        if (flags != info.flags) { info.flags = flags; serviceInfo = info }
+        if (!enabled) consumedKeyCode = null
+    }
+
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (consumedKeyCode == event.keyCode) {
+            if (event.action == KeyEvent.ACTION_UP) consumedKeyCode = null
+            return event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP
+        }
+        if (!prefs.sp.getBoolean(Prefs.HARDWARE_KEYS_ENABLED, false)) return false
+        val key = prefs.sp.getInt(Prefs.HARDWARE_KEYS_CODE, KeyEvent.KEYCODE_UNKNOWN)
+        if (key !in SUPPORTED_KEYS || event.keyCode != key || event.action != KeyEvent.ACTION_DOWN) return false
+        consumedKeyCode = key
+        if (event.repeatCount == 0) {
+            when (prefs.sp.getString(Prefs.HARDWARE_KEYS_ACTION, ACTION_TOGGLE_ISLAND)) {
+                ACTION_TOGGLE_ISLAND -> prefs.set(Prefs.ISLAND_ON, !prefs.islandOn)
+                ACTION_OPEN_APP -> packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { startActivity(it) }
+                }
+            }
+        }
+        return true
+    }
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             Prefs.ISLAND_ON -> applyOnOff()
+            Prefs.HARDWARE_KEYS_ENABLED, Prefs.HARDWARE_KEYS_CODE -> updateKeyFiltering()
             Prefs.NOTE -> {}
             else -> overlay?.onSettingsChanged()
         }
@@ -52,6 +87,7 @@ class IslandAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         running = true
         prefs = Prefs(this)
+        updateKeyFiltering()
         try {
             getSystemService(InputMethodManager::class.java)?.inputMethodList?.forEach { ignoredPackages += it.packageName }
         } catch (_: Exception) {}
@@ -104,6 +140,10 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        const val ACTION_TOGGLE_ISLAND = "toggle_island"
+        const val ACTION_OPEN_APP = "open_app"
+        private val SUPPORTED_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN)
+
         @Volatile var running = false
             private set
     }
