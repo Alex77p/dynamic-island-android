@@ -71,6 +71,13 @@ class Prefs(context: Context) {
     val calibrate get() = b(CALIBRATE, false)
     /** 50..200 % animation speed. */
     val animSpeed get() = sp.getInt(ANIM_SPEED, 100) / 100f
+    val edgeLighting get() = b(EDGE_LIGHTING, false)
+    val edgeColorMode get() = sp.getString(EDGE_COLOR_MODE, "app") ?: "app"
+    val edgeCustomColor get() = sp.getInt(EDGE_CUSTOM_COLOR, 0xFF0A84FF.toInt())
+    val edgeDuration get() = sp.getInt(EDGE_DURATION, 4).coerceIn(1, 10)
+    val blurMediaArt get() = b(BLUR_MEDIA_ART, false)
+    val springStiffness get() = sp.getInt(SPRING_STIFFNESS, 500).coerceIn(200, 1200)
+    val springDampingRatio get() = sp.getInt(SPRING_DAMPING, 72).coerceIn(40, 120) / 100f
 
     // Per-app control
     fun seenApps(): Set<String> = sp.getStringSet(SEEN_APPS, emptySet()) ?: emptySet()
@@ -80,7 +87,9 @@ class Prefs(context: Context) {
     fun setBlocked(pkgs: Set<String>) = sp.edit().putStringSet(BLOCKED_APPS, pkgs).apply()
 
     fun resetLook() = sp.edit().remove(WIDTH_SCALE).remove(HEIGHT_SCALE).remove(ROUNDNESS)
-        .remove(ISLAND_COLOR).remove(THEME).remove(HOLE_ADJUST).remove(ANIM_SPEED).remove(OPACITY).remove(OUTLINE).remove(OFFSET_X).remove(OFFSET_Y).apply()
+        .remove(ISLAND_COLOR).remove(THEME).remove(HOLE_ADJUST).remove(ANIM_SPEED).remove(OPACITY).remove(OUTLINE).remove(OFFSET_X).remove(OFFSET_Y)
+        .remove(EDGE_LIGHTING).remove(EDGE_COLOR_MODE).remove(EDGE_CUSTOM_COLOR).remove(EDGE_DURATION)
+        .remove(BLUR_MEDIA_ART).remove(SPRING_STIFFNESS).remove(SPRING_DAMPING).apply()
     val peekSeconds get() = sp.getInt(PEEK_SECONDS, 5)
 
     // Island tools
@@ -173,6 +182,13 @@ class Prefs(context: Context) {
         const val HOLE_ADJUST = "hole_adjust"
         const val CALIBRATE = "calibrate"
         const val ANIM_SPEED = "anim_speed"
+        const val EDGE_LIGHTING = "edge_lighting"
+        const val EDGE_COLOR_MODE = "edge_color_mode"
+        const val EDGE_CUSTOM_COLOR = "edge_custom_color"
+        const val EDGE_DURATION = "edge_duration"
+        const val BLUR_MEDIA_ART = "blur_media_art"
+        const val SPRING_STIFFNESS = "spring_stiffness"
+        const val SPRING_DAMPING = "spring_damping"
         const val SEEN_APPS = "seen_apps"
         const val BLOCKED_APPS = "blocked_apps"
         const val PEEK_SECONDS = "peek_seconds"
