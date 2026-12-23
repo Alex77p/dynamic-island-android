@@ -18,7 +18,12 @@ data class Release(val version: String, val tag: String, val notes: String, val 
         val file: String, val sha256: String, val size: Long,
     )
 
-    fun downloadUrl(a: App) = "https://github.com/${Repo.OWNER_REPO}/releases/download/$tag/${a.file}"
+    /** Encode each URL path segment independently; GitHub release tags may contain parentheses. */
+    fun downloadUrl(a: App): String {
+        fun segment(value: String) = java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
+            .replace("+", "%20")
+        return "https://github.com/${Repo.OWNER_REPO}/releases/download/${segment(tag)}/${segment(a.file)}"
+    }
 
     companion object {
         fun parse(json: String): Release {
