@@ -48,7 +48,7 @@ Modules describe content; the island renders it in the person's theme. A module 
 | 2.1 | 1.10 | `IslandContract.ACTION_MODULE_STATE`: told when you're switched on or off |
 | 2.2 | 1.11 | `SpeechClient` / `SpeechContract` (first-party apps) |
 | 2.3 | 2.0 | `SignedCatalog` (used by the island and the Updater for the live module catalogue). Up to three activities show at once; your card may sit in the circle or behind the "+1" badge, so keep `compact` short and the icon clear |
-| 3.0 | 2.4 | Declarative Edge Bar entries for explicitly selected launcher apps; host-side validation and lifecycle-safe removal |
+| 2.4 (API 3) | 2.4 | Declarative Edge Bar entries for explicitly selected launcher apps; host-side validation and lifecycle-safe removal |
 
 Everything travels as `Bundle`s: new keys are optional and unknown keys are ignored, so older modules keep working. API 3 adds methods at the end of the host AIDL interface; existing card, tool and tile methods retain their transaction order. Edge Bar payloads are versioned and bounded (maximum 12 entries), and the host rejects malformed payloads. A breaking change would bump `IslandContract.API_VERSION`, and the island keeps supporting older versions.
 
