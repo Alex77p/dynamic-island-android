@@ -91,17 +91,71 @@ jobs:
           ALIAS: ${{ secrets.ALIAS }}
         run: |
           set -euo pipefail
-          EXPECTED_CERT_SHA256="$(keytool -exportcert -keystore release.jks -storepass "$KEY_STORE_PASSWORD" -alias "$ALIAS" | sha256sum | awk '{print $1}')"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -n "$EXPECTED_CERT_SHA256"
-          test -x "$APKSIGNER"
-          for f in dist/*.apk; do
-            ACTUAL_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$f" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' | tr -d ':')"
-            if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
-              echo "::error::$f is not signed with this repository's configured release key"
-              exit 1
-            fi
-          done
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          keystore = Path("release.jks")
+          if not keystore.is_file():
+              sys.exit("::error::Restored release keystore is missing")
+
+          expected_bytes = subprocess.run(
+              ["keytool", "-exportcert", "-keystore", str(keystore),
+               "-storepass", os.environ["KEY_STORE_PASSWORD"],
+               "-alias", os.environ["ALIAS"]],
+              check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+          ).stdout
+          expected = hashlib.sha256(expected_bytes).hexdigest().lower()
+          print(f"Expected release certificate SHA-256: {expected}")
+
+          apksigner = Path(os.environ["ANDROID_HOME"]) / "build-tools"
+          candidates = sorted(apksigner.glob("*/apksigner"))
+          if not candidates:
+              sys.exit("::error::Android apksigner was not found")
+          signer_tool = candidates[-1]
+          print(f"Using apksigner: {signer_tool}")
+
+          apks = sorted(Path("dist").glob("*.apk"))
+          if not apks:
+              sys.exit("::error::No APKs were collected for verification")
+
+          failures = []
+          digest_pattern = re.compile(
+              r"certificate SHA-256 digest:\s*([0-9a-fA-F:]+)", re.IGNORECASE
+          )
+          for apk in apks:
+              result = subprocess.run(
+                  [str(signer_tool), "verify", "--print-certs", str(apk)],
+                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+              )
+              output = result.stdout
+              if result.returncode:
+                  print(f"::error file={apk}::apksigner verification failed")
+                  print(output)
+                  failures.append(apk.name)
+                  continue
+
+              digests = [
+                  re.sub(r"[^0-9a-f]", "", value.lower())
+                  for value in digest_pattern.findall(output)
+              ]
+              print(f"{apk.name}: signer SHA-256(s): {', '.join(digests) or 'NONE'}")
+              if not digests:
+                  print(f"::error file={apk}::No signer SHA-256 digest was reported")
+                  failures.append(apk.name)
+              elif any(digest != expected for digest in digests):
+                  print(f"::error file={apk}::Signer certificate does not match configured release key")
+                  failures.append(apk.name)
+
+          if failures:
+              print("Certificate verification failed for: " + ", ".join(failures))
+              sys.exit(1)
+          print(f"Verified {len(apks)} APK(s) against the configured release certificate.")
+          PY
       - name: Publish or update the release
         env:
           GH_TOKEN: ${{ github.token }}
