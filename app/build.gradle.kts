@@ -24,8 +24,8 @@ android {
         applicationId = "com.ajit.dynamicisland"
         minSdk = 31          // Android 12+ (Poco M8 ships with Android 15 / HyperOS)
         targetSdk = 35
-        versionCode = 27
-        versionName = "2.4.2"
+        versionCode = 28
+        versionName = "2.4.3"
     }
 
     signingConfigs {
