@@ -26,6 +26,7 @@ import com.ajit.dynamicisland.core.Launcher
 import com.ajit.dynamicisland.core.Prefs
 import com.ajit.dynamicisland.sdk.IIslandHost
 import com.ajit.dynamicisland.sdk.IIslandModule
+import com.ajit.dynamicisland.sdk.EdgeBarContract
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
@@ -297,6 +298,7 @@ object ModuleRegistry {
         var tools: List<ModuleTool> = emptyList()
         var described: Bundle? = null
         var tile: ModuleTile? = null
+        var edgeBarPayload: Bundle? = null
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -318,6 +320,7 @@ object ModuleRegistry {
         override fun onServiceDisconnected(name: ComponentName?) {
             module = null
             tile = null
+            edgeBarPayload = null
             clearCards(this)
             publish()
         }
@@ -405,6 +408,15 @@ object ModuleRegistry {
         override fun removeTile() {
             if (Binder.getCallingUid() != c.uid) return
             main.post { c.tile = null; publish() }
+        }
+        override fun setEdgeBar(payload: Bundle?) {
+            if (payload == null || Binder.getCallingUid() != c.uid) return
+            val validated = EdgeBarContract.validate(payload) ?: return
+            main.post { if (c.module != null) c.edgeBarPayload = validated }
+        }
+        override fun clearEdgeBar() {
+            if (Binder.getCallingUid() != c.uid) return
+            main.post { c.edgeBarPayload = null }
         }
     }
 
