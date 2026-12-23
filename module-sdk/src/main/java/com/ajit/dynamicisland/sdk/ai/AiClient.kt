@@ -9,8 +9,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import com.ajit.dynamicisland.sdk.HostVerifier
-import com.ajit.dynamicisland.sdk.IslandContract
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -49,10 +47,9 @@ class AiClient(context: Context) {
         fun isTrusted(ctx: Context): Boolean {
             if (!isInstalled(ctx)) return false
             val pm = ctx.packageManager
-            if (IslandContract.TRUSTED_HOST_CERTS.any { hex ->
-                    try { pm.hasSigningCertificate(AiContract.ENGINE_PACKAGE, HostVerifier.hexToBytes(hex), PackageManager.CERT_INPUT_SHA256) } catch (e: Exception) { false }
-                }) return true
-            // Development: an engine signed with the same key as this app (e.g. both debug builds).
+            // First-party engines are built with the same release signing key as the host.
+            // Compare installed signing identities directly; do not depend on an upstream-only
+            // certificate digest that cannot match independently signed forks.
             return pm.checkSignatures(ctx.packageName, AiContract.ENGINE_PACKAGE) == PackageManager.SIGNATURE_MATCH
         }
 
