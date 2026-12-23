@@ -24,14 +24,6 @@ object IslandContract {
     /** Development only: accept any host build (e.g. a debug-signed Dynamic Island). */
     const val META_TRUST_ANY_HOST = "com.ajit.dynamicisland.module.TRUST_ANY_HOST"
 
-    /**
-     * SHA-256 digests of Dynamic Island release signing certificates. A module only talks to a host
-     * signed with one of these (unless META_TRUST_ANY_HOST is set for development).
-     */
-    val TRUSTED_HOST_CERTS = setOf(
-        "12178c6a653dd8e19c2414b0f4375270706820c14b0fc42bc5137c44d5416501",
-    )
-
     // ---- describe() ----
     const val K_TOOLS = "tools"            // ArrayList<Bundle>
     const val K_TOOL_ID = "id"
