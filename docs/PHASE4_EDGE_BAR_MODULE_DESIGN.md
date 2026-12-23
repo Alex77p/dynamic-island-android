@@ -19,9 +19,9 @@ This is required by the current module security model: modules supply cards/tool
 ## User experience
 
 1. Install Edge Bar from Modules → Get more and explicitly approve/enable it.
-2. Open its settings to choose enabled edge, activation sensitivity, panel width, theme behavior, and selected shortcuts.
+2. Open its settings to choose enabled edge, activation sensitivity, panel width, theme behavior, selected shortcuts, and app launch behavior.
 3. Trigger the panel using a host-mediated edge gesture only if the host can recognize it without breaking Android system navigation. Provide a visible in-app preview and a tool/tile fallback regardless.
-4. The host renders a native panel using the user's theme; tapping an entry invokes a validated module action or launches an explicitly selected installed app.
+4. The host renders a native panel using the user's theme; tapping an entry invokes a validated module action or launches an explicitly selected installed app using its configured launch mode.
 5. Disabling or removing the module immediately removes its edge-bar contribution and stops its background work.
 
 ## Scope for the first release
@@ -30,19 +30,48 @@ This is required by the current module security model: modules supply cards/tool
 - Settings/preview Activity, module service, app/shortcut model, persistence, and tests.
 - Host/SDK contract for a bounded list of declarative edge-bar entries and validated action callbacks.
 - Host-side gesture and rendering integration, gated behind an explicit opt-in and off by default.
+- App picker limited to user-selected launch targets; no broad package enumeration.
+- Global default app-launch mode plus per-app overrides, with persisted preferences.
+- Launch modes: **Standard**, **Windowed**, **Wide**, **Split-screen**, and **Last Used**.
+- Capability-aware launch requests, clear unavailable-state feedback, and fallback to Standard when a requested mode cannot be honored.
 - Accessible labels and touch targets, keyboard/switch navigation where supported, reduced-motion behavior, and predictable dismissal.
 - No analytics, trackers, ads, or network permission.
 - No arbitrary module-supplied layouts, code execution, or broad package visibility.
 
+## App launch behavior
+
+The launch-mode selector is a user preference, not a promise that Android or every target app supports every windowing mode.
+
+| Mode | Intended behavior | Platform caveat |
+|---|---|---|
+| **Standard** | Launch through the app's normal launcher intent. This is the default and universal fallback. | Supported for ordinary launchable apps. |
+| **Windowed** | Request a freeform/floating window when the OS, device configuration, and target app permit it. | Freeform availability and public launch controls vary by Android/OEM build; do not use hidden APIs or privileged settings. |
+| **Wide** | Request a wider launch area/bounds while retaining a normal app task. | Treat bounds as a best-effort hint; Android may ignore or resize them, and orientation is not guaranteed. |
+| **Split-screen** | Request adjacent/split-screen launch when the device and target app support multi-window. | Android may reject or ignore the request; the host must not force unsupported modes. |
+| **Last Used** | Reuse the last successfully applied non-Last-Used mode for that app; if none exists, use the global default. | Persist per package and update only after a launch request is accepted/observed as successful. |
+
+Implementation rules:
+
+- Store a global default and per-package overrides. A per-app override takes precedence.
+- Keep **Standard** as the initial default and the unconditional fallback.
+- Resolve the effective mode at tap time, then pass a constrained launch request from the host. The module cannot issue arbitrary intents or window-management commands.
+- Use only public Android APIs and documented intent/activity options available at the app's minimum supported SDK. Gate API-specific behavior by SDK level and device capability.
+- Never claim a mode succeeded merely because an intent was sent. Where Android exposes no reliable confirmation, describe the mode as “requested” and allow the user to choose Standard.
+- Do not silently change system developer settings, force orientation, resize unrelated tasks, or request root/Shizuku/ADB privileges.
+- The editor should show availability/limitations and the fallback behavior before the user saves a mode.
+
 ## Platform constraints and fallback
 
 Android reserves screen-edge gestures for system navigation on many devices. The implementation must not promise that a swipe gesture is available on every OEM/navigation mode. Test gesture conflicts on gesture and three-button navigation, and on at least one non-Pixel OEM. If a safe gesture cannot be detected without stealing Back navigation, keep the module usable through its host tool/tile and visible Activity; do not work around the conflict with a second overlay permission or an AccessibilityService inside the module.
+
+Windowing behavior is similarly device- and app-dependent. Freeform and split-screen support must be capability-gated; wide bounds are best-effort. Standard launch must remain available for every launchable target and be used when a requested mode is unsupported or rejected.
 
 ## Security and privacy
 
 - No `SYSTEM_ALERT_WINDOW`, `BIND_ACCESSIBILITY_SERVICE`, notification-listener, SMS, all-packages, install-packages, or all-files permission in the module.
 - Host validates the calling module UID and certificate as it does for existing module calls.
 - Only explicit user-selected launch targets/actions are exposed; no silent app launching or background UI.
+- Validate package/launcher targets against installed launchable apps at action time; reject arbitrary component names and malformed requests.
 - Store configuration locally. No network access is needed.
 - Respect module enabled/disabled state and clear host registrations on disconnect, disable, or uninstall.
 
@@ -52,21 +81,25 @@ Android reserves screen-edge gestures for system navigation on many devices. The
 - Install, approve, enable, configure, disable, and remove flows work through the existing module manager.
 - Host renders only validated declarative entries; malformed, oversized, stale, or unauthorized payloads are rejected.
 - The edge gesture does not prevent Android Back navigation; where gesture support is unavailable, the fallback remains functional.
+- Global and per-app launch preferences persist across process restart and have deterministic precedence.
+- Standard launches reliably; Windowed, Wide, and Split-screen are capability-gated and report unsupported/rejected requests without crashing; Last Used falls back correctly.
+- No hidden APIs, privileged settings, root, Shizuku, or ADB are required for launch modes.
 - Panel supports dynamic theme, large text, TalkBack, minimum 48 dp targets, and reduced motion.
-- Unit tests cover payload validation, action authorization, configuration persistence, and module lifecycle.
+- Unit tests cover payload validation, action authorization, launch-mode resolution/fallback, configuration persistence, and module lifecycle.
 - Physical validation includes Redmi A3x / Android 16 plus another Android device/navigation mode before a general compatibility claim.
 
 ## Implementation sequence
 
-1. Extend the SDK with a narrowly scoped, versioned edge-bar contract and host-side validation.
+1. Extend the SDK with a narrowly scoped, versioned edge-bar contract and host-side validation, including constrained launch-mode requests.
 2. Add host rendering/gesture support behind a default-off feature flag.
-3. Build the standalone `modules/edgebar` app and catalogue entry.
+3. Build the standalone `modules/edgebar` app, app picker, launch-mode editor, persistence, and catalogue entry.
 4. Add tests, documentation, CI/security checks, and signed APK packaging.
-5. Validate on physical devices before enabling catalogue distribution.
+5. Validate gesture and launch-mode behavior on physical devices before enabling catalogue distribution.
 
 ## Explicit non-goals
 
 - Replacing Android's system Back/Home/Recents gestures.
 - A module-owned persistent overlay or accessibility service.
 - Broad app-drawer replacement or unrestricted package enumeration.
+- Hidden window-management APIs, privileged device settings, or forced unsupported window modes.
 - Requiring root, Shizuku, ADB, or privileged system APIs.
