@@ -167,15 +167,36 @@ object LauncherIcon {
     }
 }
 
-/** Verifies that a caller is the real Dynamic Island app (package + signing certificate). */
+/**
+ * Verifies the host against the module's own signing identity.
+ *
+ * First-party modules built from this fork are signed with the same release keystore as the host.
+ * Comparing the actual signing certificates at runtime means a fork does not need to hard-code
+ * the upstream developer's certificate digest. Android also recognises signing-certificate
+ * rotation through hasSigningCertificate().
+ */
 object HostVerifier {
     fun isTrustedCaller(ctx: Context, uid: Int): Boolean {
         val pm = ctx.packageManager
         val pkgs = pm.getPackagesForUid(uid) ?: return false
         if (C.HOST_PACKAGE !in pkgs) return false
         if (trustAnyHost(ctx)) return true
-        return C.TRUSTED_HOST_CERTS.any { hex ->
-            try { pm.hasSigningCertificate(C.HOST_PACKAGE, hexToBytes(hex), PackageManager.CERT_INPUT_SHA256) } catch (e: Exception) { false }
+
+        return try {
+            val moduleInfo = pm.getPackageInfo(
+                ctx.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
+            val moduleSigners = moduleInfo.signingInfo?.signingCertificateHistory ?: return false
+            moduleSigners.any { certificate ->
+                pm.hasSigningCertificate(
+                    C.HOST_PACKAGE,
+                    certificate.toByteArray(),
+                    PackageManager.CERT_INPUT_RAW_X509,
+                )
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -195,9 +216,4 @@ object HostVerifier {
         val svc = pm.queryIntentServices(Intent(C.ACTION_MODULE).setPackage(ctx.packageName), PackageManager.GET_META_DATA)
         svc.any { it.serviceInfo.metaData?.getBoolean(C.META_TRUST_ANY_HOST, false) == true }
     } catch (e: Exception) { false }
-
-    fun hexToBytes(hex: String): ByteArray {
-        val clean = hex.replace(":", "").lowercase()
-        return ByteArray(clean.length / 2) { i -> clean.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
-    }
 }
