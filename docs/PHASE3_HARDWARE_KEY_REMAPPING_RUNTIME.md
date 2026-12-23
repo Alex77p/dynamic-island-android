@@ -18,8 +18,11 @@
 - Volume remapping can interfere with ordinary volume adjustment.
 - Android/OEM firmware may restrict key-event delivery. Power, Home, Recents, emergency/SOS, and arbitrary keys are not supported.
 - The user must enable the accessibility service manually in Android Settings.
-- This implementation needs physical-device validation across Android versions and OEM builds before Phase 3 can be marked complete.
+- Physical-device validation: confirmed working by the project owner on a Redmi A3x running Android 16 (non-rooted). This confirms the tested device/configuration; broader Android-version and OEM coverage remains future compatibility testing.
 
 ## Validation
+
+- Physical-device test passed on Redmi A3x / Android 16 (non-rooted), reported by the project owner.
+- CI Android build, unit tests, lint, and documentation checks passed for the implementation commit.
 
 Unit tests cover the supported-key allow-list, disabled and unsupported pass-through, initial-down-only action dispatch, repeat handling, key-up pairing, and reset behavior.
