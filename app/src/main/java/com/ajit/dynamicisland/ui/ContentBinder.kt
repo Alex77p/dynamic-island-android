@@ -2,6 +2,8 @@ package com.ajit.dynamicisland.ui
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.media.session.PlaybackState
 import android.os.SystemClock
@@ -43,6 +45,8 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         fun cancelInput()
         /** Smart replies are on and the AI Engine is available. */
         val smartReplies: Boolean
+        /** Blur album art behind expanded media controls (Android 12+). */
+        val blurMediaArt: Boolean
         fun suggestReplies(input: InputState)
         /** Long-press on a tool (module tools show that module's shortcuts and options). */
         fun toolLongPress(id: String) {}
@@ -200,12 +204,18 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
     private fun mediaSection(a: IslandActivity): View {
         val c = a.media!!
-        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val bar = LineProgress(ctx).apply { color = pal.fg }
+        val blurred = host.blurMediaArt && a.image != null
+        val mediaFg = if (blurred) Color.WHITE else pal.fg
+        val mediaSecondary = if (blurred) 0xFFDADADA.toInt() else pal.fg3
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(8))
+        }
+        val bar = LineProgress(ctx).apply { color = mediaFg }
         box.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)))
         val times = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val elapsed = label("0:00", pal.fg3, 11f)
-        val remain = label("", pal.fg3, 11f)
+        val elapsed = label("0:00", mediaSecondary, 11f)
+        val remain = label("", mediaSecondary, 11f)
         times.addView(elapsed, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         times.addView(remain)
         box.addView(times, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
@@ -228,7 +238,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
         val controls = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         fun btn(res: Int, cmd: MediaCmd, sz: Int) = ImageView(ctx).apply {
-            setImageResource(res); setColorFilter(pal.fg)
+            setImageResource(res); setColorFilter(mediaFg)
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = ContextCompat.getDrawable(ctx, R.drawable.ripple_round)
             contentDescription = cmd.name
@@ -238,7 +248,24 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         btn(if (a.isPlaying) R.drawable.ic_pause else R.drawable.ic_play, MediaCmd.TOGGLE, dp(52))
         btn(R.drawable.ic_next, MediaCmd.NEXT, dp(44))
         box.addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
-        return box
+
+        return FrameLayout(ctx).apply {
+            val radius = dp(16).toFloat()
+            background = rounded(if (blurred) 0xFF171717.toInt() else Color.TRANSPARENT, radius)
+            clipToOutline = true
+            if (blurred) {
+                addView(ImageView(ctx).apply {
+                    setImageBitmap(a.image)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
+                    contentDescription = null
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                addView(View(ctx).apply { setBackgroundColor(0xB8000000.toInt()) },
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            }
+            addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
     }
 
     private fun actionButton(act: IslandAction, a: IslandActivity?): View = TextView(ctx).apply {
