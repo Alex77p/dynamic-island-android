@@ -133,7 +133,13 @@ jobs:
           test -x "$APKSIGNER"
           while IFS= read -r -d '' f; do
             APK_COUNT=$((APK_COUNT + 1))
-            ACTUAL_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$f" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' | tr -d ':')"
+            SIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$f" 2>&1)"
+            printf '%s\n' "$SIGNER_OUTPUT"
+            ACTUAL_CERT_SHA256="$(printf '%s\n' "$SIGNER_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            if [ -z "$ACTUAL_CERT_SHA256" ]; then
+              echo "::error::Could not extract a signer certificate fingerprint from $f. Full apksigner output is shown above."
+              exit 1
+            fi
             echo "$f certificate SHA-256: $ACTUAL_CERT_SHA256"
             if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
               echo "::error::$f is not signed with this repository's configured release key"
