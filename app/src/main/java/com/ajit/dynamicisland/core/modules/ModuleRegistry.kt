@@ -27,6 +27,7 @@ import com.ajit.dynamicisland.core.Prefs
 import com.ajit.dynamicisland.sdk.IIslandHost
 import com.ajit.dynamicisland.sdk.IIslandModule
 import com.ajit.dynamicisland.sdk.EdgeBarContract
+import com.ajit.dynamicisland.sdk.EdgeBarEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
@@ -87,6 +88,9 @@ object ModuleRegistry {
 
     private val _tools = MutableStateFlow<List<ModuleTool>>(emptyList())
     val tools: StateFlow<List<ModuleTool>> = _tools
+
+    private val _edgeBarEntries = MutableStateFlow<List<EdgeBarEntry>>(emptyList())
+    val edgeBarEntries: StateFlow<List<EdgeBarEntry>> = _edgeBarEntries
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -413,11 +417,11 @@ object ModuleRegistry {
         override fun setEdgeBar(payload: Bundle?) {
             if (payload == null || Binder.getCallingUid() != c.uid) return
             val validated = EdgeBarContract.validate(payload) ?: return
-            main.post { if (c.module != null) c.edgeBarPayload = validated }
+            main.post { if (c.module != null) { c.edgeBarPayload = validated; publish() } }
         }
         override fun clearEdgeBar() {
             if (Binder.getCallingUid() != c.uid) return
-            main.post { c.edgeBarPayload = null }
+            main.post { c.edgeBarPayload = null; publish() }
         }
     }
 
@@ -547,6 +551,24 @@ object ModuleRegistry {
         _modules.value = list
         _tiles.value = conns.values.mapNotNull { it.tile }
         _tools.value = conns.values.flatMap { it.tools }
+
+        // Flatten approved, connected modules' bounded declarative contributions for the host renderer.
+        val edgeEntries = ArrayList<EdgeBarEntry>()
+        conns.values.forEach { conn ->
+            val payload = conn.edgeBarPayload
+            if (conn.module != null && payload != null) {
+                @Suppress("DEPRECATION")
+                val bundled = payload.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES) ?: arrayListOf()
+                bundled.forEach { item ->
+                    val id = item.getString(EdgeBarContract.K_ID) ?: return@forEach
+                    val pkg = item.getString(EdgeBarContract.K_PACKAGE) ?: return@forEach
+                    val label = item.getString(EdgeBarContract.K_LABEL) ?: return@forEach
+                    val mode = item.getString(EdgeBarContract.K_LAUNCH_MODE) ?: EdgeBarContract.MODE_STANDARD
+                    edgeEntries += EdgeBarEntry(id, pkg, label, mode)
+                }
+            }
+        }
+        _edgeBarEntries.value = edgeEntries.distinctBy { it.packageName }.take(EdgeBarContract.MAX_ENTRIES)
     }
 
     @Volatile private var preview = false
