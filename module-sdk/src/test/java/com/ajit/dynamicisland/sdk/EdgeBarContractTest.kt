@@ -1,0 +1,58 @@
+package com.ajit.dynamicisland.sdk
+
+import android.os.Bundle
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class EdgeBarContractTest {
+    @Test fun acceptsAndNormalizesValidEntries() {
+        val payload = EdgeBarPayload.create(
+            listOf(EdgeBarEntry("mail", "com.example.mail", "Mail", EdgeBarContract.MODE_WIDE))
+        )
+        val validated = EdgeBarContract.validate(payload)
+        assertNotNull(validated)
+        assertEquals(EdgeBarContract.PAYLOAD_VERSION, validated!!.getInt(EdgeBarContract.K_VERSION))
+        @Suppress("DEPRECATION")
+        val entries = validated.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES)!!
+        assertEquals(1, entries.size)
+        assertEquals("com.example.mail", entries[0].getString(EdgeBarContract.K_PACKAGE))
+    }
+
+    @Test fun rejectsUnknownVersionAndUnknownLaunchMode() {
+        val wrongVersion = Bundle().apply { putInt(EdgeBarContract.K_VERSION, 99) }
+        assertNull(EdgeBarContract.validate(wrongVersion))
+
+        val invalid = EdgeBarPayload.create(listOf(EdgeBarEntry("mail", "com.example.mail", "Mail")))
+        @Suppress("DEPRECATION")
+        val entries = invalid.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES)!!
+        entries[0].putString(EdgeBarContract.K_LAUNCH_MODE, "force_freeform")
+        assertNull(EdgeBarContract.validate(invalid))
+    }
+
+    @Test fun rejectsDuplicatePackagesAndMalformedPackageNames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            EdgeBarPayload.create(
+                listOf(
+                    EdgeBarEntry("one", "com.example.app", "One"),
+                    EdgeBarEntry("two", "com.example.app", "Two"),
+                )
+            )
+        }
+        val malformed = EdgeBarPayload.create(listOf(EdgeBarEntry("bad", "com.example.app", "App")))
+        @Suppress("DEPRECATION")
+        malformed.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES)!![0]
+            .putString(EdgeBarContract.K_PACKAGE, "not a package")
+        assertNull(EdgeBarContract.validate(malformed))
+    }
+
+    @Test fun rejectsPayloadsOverEntryLimit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            EdgeBarPayload.create((0..EdgeBarContract.MAX_ENTRIES).map {
+                EdgeBarEntry("app$it", "com.example.app$it", "App $it")
+            })
+        }
+    }
+}
