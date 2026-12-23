@@ -55,7 +55,16 @@ jobs:
             fi
           done
           umask 077
-          printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          if ! python3 tools/restore_keystore.py "$RUNNER_TEMP/release.jks"; then
+            echo "::warning::Skipping signed catalogue publication. Correct the SIGNING_KEY secret and rerun this workflow."
+            rm -f "$RUNNER_TEMP/release.jks"
+            exit 0
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEY_STORE_PASSWORD" -alias "$ALIAS" >/dev/null 2>&1; then
+            echo "::warning::SIGNING_KEY decoded, but the keystore, alias, or password is invalid. Skipping signed catalogue publication."
+            rm -f "$RUNNER_TEMP/release.jks"
+            exit 0
+          fi
           KEYSTORE_FILE="$RUNNER_TEMP/release.jks" \
             KEYSTORE_PASSWORD="$KEY_STORE_PASSWORD" KEY_ALIAS="$ALIAS" KEY_PASSWORD="$KEY_PASSWORD" \
             bash tools/sign_catalog.sh _site
