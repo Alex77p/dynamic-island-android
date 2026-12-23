@@ -12,6 +12,7 @@ group = "com.github.ajitpal.dynamic-island-android"
 version = "2.4.0"
 
 android {
+    testOptions { unitTests.isIncludeAndroidResources = true }
     namespace = "com.ajit.dynamicisland.sdk"
     compileSdk = 35
     defaultConfig {
@@ -28,6 +29,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("org.json:json:20260719")
 }
 
