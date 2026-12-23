@@ -18,7 +18,7 @@ On your computer, encode your release `.jks` as one line of Base64:
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("dynamic-island-release.jks")) | Set-Clipboard
 ```
 
-On macOS/Linux (including Termux), use `base64 -w0 dynamic-island-release.jks`. On macOS, use `base64 < dynamic-island-release.jks | tr -d '\\n'`.
+On macOS/Linux (including Termux), use `base64 -w0 dynamic-island-release.jks`. On macOS, use `base64 < dynamic-island-release.jks | tr -d '\n'`.
 
 The secret must contain only the Base64 text produced from the **binary .jks file**. Do not include the command itself, a filename, a PEM certificate, or raw binary data. The CI decoder tolerates wrapped lines, URL-safe Base64, and missing trailing padding, then validates the keystore and alias before building.
 
