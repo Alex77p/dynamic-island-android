@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
 /**
  * Hosts the island window. An accessibility overlay is the only way for a normal app to draw
  * on top of the status bar / lock screen and to know which app is in the foreground.
- * We only listen to window-state changes; no screen content is read.
+ * We listen to window-state changes and, only when explicitly configured, one selected volume key.
+ * No screen content is read.
  */
 class IslandAccessibilityService : AccessibilityService() {
 
