@@ -59,8 +59,8 @@ class EdgeBarRenderer(context: Context) {
         isFillViewport = false
         clipToPadding = false
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        addView(rows, ScrollView.LayoutParams(
-            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        addView(rows, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ))
     }
 
