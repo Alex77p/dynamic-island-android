@@ -43,7 +43,7 @@ class BatteryModule : IslandModuleService() {
             append(info.statusText)
             append(" · ")
             append(info.pluggedSource)
-            info.wattage?.let { append(" · ${"%.1f".format(java.util.Locale.US, it)} W") }
+            info.wattage?.let { append(" · est. ${"%.1f".format(java.util.Locale.US, it)} W") }
         }
         island.post(
             IslandCard.Builder(this, "battery_status")
