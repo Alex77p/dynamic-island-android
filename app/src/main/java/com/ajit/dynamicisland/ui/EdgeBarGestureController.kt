@@ -12,6 +12,22 @@ import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal enum class EdgeBarGesture { OPEN, DISMISS, TAP, NONE }
+
+/** Pure gesture classification keeps direction and threshold behavior independently testable. */
+internal object EdgeBarGestureClassifier {
+    fun classify(dx: Float, dy: Float, elapsedMs: Long, density: Float): EdgeBarGesture {
+        if (elapsedMs < 0L || elapsedMs > 900L) return EdgeBarGesture.NONE
+        val horizontalSwipe = abs(dx) >= 44f * density && abs(dx) > abs(dy) * 1.25f
+        return when {
+            horizontalSwipe && dx < 0f -> EdgeBarGesture.OPEN
+            horizontalSwipe && dx > 0f -> EdgeBarGesture.DISMISS
+            abs(dx) < 16f * density && abs(dy) < 16f * density -> EdgeBarGesture.TAP
+            else -> EdgeBarGesture.NONE
+        }
+    }
+}
+
 /**
  * Small, explicitly enabled host-owned grabber for the Edge Bar.
  *
@@ -110,12 +126,14 @@ class EdgeBarGestureController(
             MotionEvent.ACTION_UP -> {
                 val dx = event.rawX - downX
                 val dy = event.rawY - downY
-                val elapsed = event.eventTime - downAt
-                val horizontalSwipe = abs(dx) >= dp(44) && abs(dx) > abs(dy) * 1.25f && elapsed <= 900L
-                when {
-                    horizontalSwipe && dx < 0f -> onToggle()
-                    horizontalSwipe && dx > 0f -> onDismiss()
-                    abs(dx) < dp(16) && abs(dy) < dp(16) && elapsed <= 900L -> handle.performClick()
+                val gesture = EdgeBarGestureClassifier.classify(
+                    dx, dy, event.eventTime - downAt, density
+                )
+                when (gesture) {
+                    EdgeBarGesture.OPEN -> onToggle()
+                    EdgeBarGesture.DISMISS -> onDismiss()
+                    EdgeBarGesture.TAP -> handle.performClick()
+                    EdgeBarGesture.NONE -> Unit
                 }
                 return true
             }
