@@ -176,6 +176,9 @@ class IslandOverlay(
 
     // ---- state
     private var attached = false
+    private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (attached) handler.post { refresh() }
+    }
     private var touchAttached = false
     /** What each window was last given, so an update that changes nothing doesn't make Android lay it out again. */
     private var drawApplied = ""
@@ -282,6 +285,7 @@ class IslandOverlay(
         try {
             wm.addView(root, params)
             attached = true
+            prefs.sp.registerOnSharedPreferenceChangeListener(preferenceListener)
             IslandDebug.overlayAttached = "yes"
         } catch (e: Exception) {
             IslandDebug.overlayAttached = "FAILED: ${e.javaClass.simpleName}: ${e.message}"
@@ -304,6 +308,7 @@ class IslandOverlay(
     }
 
     fun detach() {
+        prefs.sp.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         handler.removeCallbacksAndMessages(null)
         animator?.cancel()
         springAnimator?.cancel()
