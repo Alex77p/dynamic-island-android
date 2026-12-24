@@ -12,7 +12,7 @@
 
     <!-- See the island and its modules to compare versions. -->
     <queries>
-        <package android:name="com.ajit.dynamicisland" />
+        <package android:name="${hostPackage}" />
         <intent>
             <action android:name="com.ajit.dynamicisland.action.MODULE" />
         </intent>
@@ -33,7 +33,7 @@
             </intent-filter>
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Keeps Dynamic Island and its modules up to date from GitHub Releases. Checks once a day, tells you what's new, and installs only when you confirm. The island app itself stays offline." />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <activity android:name=".MainActivity" android:exported="true" android:label="Software Update" />
@@ -61,13 +61,13 @@
             android:name=".CatalogProvider"
             android:authorities="com.ajit.dynamicisland.module.updater.catalog"
             android:exported="true"
-            android:readPermission="com.ajit.dynamicisland.permission.HOST" />
+            android:readPermission="${hostPermission}" />
 
         <!-- Only the genuine island (which holds its HOST signature permission) can turn checks on or off. -->
         <receiver
             android:name=".ModuleStateReceiver"
             android:exported="true"
-            android:permission="com.ajit.dynamicisland.permission.HOST">
+            android:permission="${hostPermission}">
             <intent-filter>
                 <action android:name="com.ajit.dynamicisland.action.MODULE_STATE" />
             </intent-filter>
