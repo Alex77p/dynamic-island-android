@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.EdgeBar" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#0A84FF</item>
+        <item name="colorPrimaryVariant">#0066CC</item>
+        <item name="colorSecondary">#64B5F6</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:statusBarColor">#11151C</item>
+        <item name="android:navigationBarColor">#11151C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#0A84FF</item>
+        <item name="android:windowBackground">#11151C</item>
+    </style>
+</resources>
