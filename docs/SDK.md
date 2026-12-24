@@ -7,7 +7,7 @@ Build an add-on for Dynamic Island: a **module** is a small, separate Android ap
 | **Guide** | [Building a module](modules.html): manifest, cards, tools, tiles, opening your own screens, security model, getting listed |
 | **With an AI coding agent** | [Agent guide](agents.html): point Claude, Codex or another agent at it, describe your idea, and it builds, signs and submits the module |
 | **API reference** | [Every class and constant](api/index.html), generated from the SDK source on each push |
-| **Start from code** | [`templates/module-template`](https://github.com/ajitpal/dynamic-island-android/tree/main/templates/module-template): a complete module with a tool, a card, a tile and a signed-release workflow |
+| **Start from code** | [`templates/module-template`](https://github.com/Alex77p/dynamic-island-android/tree/main/templates/module-template): a complete module with a tool, a card, a tile and a signed-release workflow |
 | **Listed modules** | [Module catalogue](catalogue.html) |
 
 ## Quick start
@@ -15,8 +15,8 @@ Build an add-on for Dynamic Island: a **module** is a small, separate Android ap
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement { repositories { google(); mavenCentral(); maven("https://jitpack.io") } }
-// build.gradle.kts of your module app: use the newest tag from https://jitpack.io/#ajitpal/dynamic-island-android
-implementation("com.github.ajitpal.dynamic-island-android:module-sdk:v2.0.0")
+// build.gradle.kts of your module app: use the newest tag from https://jitpack.io/#Alex77p/dynamic-island-android
+implementation("com.github.Alex77p.dynamic-island-android:module-sdk:v2.0.0")
 ```
 
 1. **Add the SDK** from JitPack, as above.
@@ -58,7 +58,7 @@ Everything travels as `Bundle`s: new keys are optional and unknown keys are igno
 - Never request the banned permissions (accessibility, notification listener, draw over apps, SMS, all-packages, install packages, all-files access). The review workflow rejects them.
 - Sign with your own release key and keep it. The catalogue pins your certificate; a new key means a new review.
 - Say plainly what leaves the phone, in the `privacy` field.
-- Something wrong with a listed module? [Report it](https://github.com/ajitpal/dynamic-island-android/issues/new?template=module_report.yml).
+- Something wrong with a listed module? [Report it](https://github.com/Alex77p/dynamic-island-android/issues/new?template=module_report.yml).
 
 
 ### API 3: declarative Edge Bar entries
