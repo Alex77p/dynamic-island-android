@@ -37,7 +37,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Record meetings from the island, or import audio, and get an on-device transcript in English, Hindi or Hinglish, then AI notes (summary, decisions, action items) with the AI Engine module. Audio, transcripts and notes stay on your phone." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".MainActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <service
