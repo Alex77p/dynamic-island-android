@@ -12,6 +12,7 @@
 
     <!-- Narrow package visibility (instead of QUERY_ALL_PACKAGES): only launchable apps,
          so we can show their icon/name in the island and open them on tap. -->
+    <!-- Scope custom permission names to the build application ID so debug and production variants can coexist. -->
     <!-- Approved module developers: modules signed by these certificates are granted MODULE_API
          automatically (Android 12+ knownSigner). Add a developer's SHA-256 cert digest to
          res/values/modules.xml to approve them. -->
