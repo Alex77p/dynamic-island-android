@@ -14,6 +14,7 @@ import com.ajit.dynamicisland.core.Prefs
 import com.ajit.dynamicisland.core.SystemEventMonitor
 import com.ajit.dynamicisland.ui.IslandOverlay
 import com.ajit.dynamicisland.ui.EdgeBarRenderer
+import com.ajit.dynamicisland.ui.EdgeBarGestureController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +33,7 @@ class IslandAccessibilityService : AccessibilityService() {
     private lateinit var prefs: Prefs
     private var overlay: IslandOverlay? = null
     private var edgeBarRenderer: EdgeBarRenderer? = null
+    private var edgeBarGestureController: EdgeBarGestureController? = null
     private var monitor: SystemEventMonitor? = null
     private var scope: CoroutineScope? = null
     private val ignoredPackages = mutableSetOf("com.android.systemui")
@@ -71,19 +73,39 @@ class IslandAccessibilityService : AccessibilityService() {
         when (key) {
             Prefs.ISLAND_ON -> applyOnOff()
             Prefs.HARDWARE_KEYS_ENABLED, Prefs.HARDWARE_KEYS_CODE -> updateKeyFiltering()
+            EDGE_BAR_GESTURES_ENABLED -> edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
             Prefs.NOTE -> {}
             else -> overlay?.onSettingsChanged()
         }
     }
 
     /** The master switch: remove the island window when off, put it back when on. The service keeps running so this is instant. */
+    private fun ensureEdgeBar() {
+        if (edgeBarRenderer == null) {
+            edgeBarRenderer = EdgeBarRenderer(this).also { it.attach() }
+        }
+        val entries = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value
+        edgeBarRenderer?.submit(entries)
+        if (edgeBarGestureController == null) {
+            edgeBarGestureController = EdgeBarGestureController(
+                this,
+                onToggle = { edgeBarRenderer?.toggle() },
+                onDismiss = { edgeBarRenderer?.hide() }
+            )
+        }
+        edgeBarGestureController?.setAvailable(entries.isNotEmpty())
+        edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
+    }
+
     private fun applyOnOff() {
         if (prefs.islandOn) {
             if (overlay == null) overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
-            if (edgeBarRenderer == null) edgeBarRenderer = EdgeBarRenderer(this).also { it.attach(); it.submit(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value) }
+            ensureEdgeBar()
         } else {
             overlay?.detach(); overlay = null
-            edgeBarRenderer?.detach(); edgeBarRenderer = null
+            edgeBarGestureController?.detach(); edgeBarGestureController = null
+            edgeBarGestureController?.detach(); edgeBarGestureController = null
+        edgeBarRenderer?.detach(); edgeBarRenderer = null
         }
         IslandToggleTile.refresh(this)
     }
@@ -100,7 +122,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
         if (prefs.islandOn) {
             overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
-            edgeBarRenderer = EdgeBarRenderer(this).also { it.attach(); it.submit(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value) }
+            ensureEdgeBar()
         }
         IslandToggleTile.refresh(this)
         monitor = SystemEventMonitor(this, prefs).also { it.start() }
@@ -112,7 +134,10 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { IslandRepository.peeks.collect { overlay?.onPeek(it) } }
             s.launch { com.ajit.dynamicisland.core.inbox.InboxStore.version.collect { overlay?.onInboxChanged() } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.tools.collect { overlay?.onSettingsChanged() } }
-            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { edgeBarRenderer?.submit(it) } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { entries ->
+                edgeBarRenderer?.submit(entries)
+                edgeBarGestureController?.setAvailable(entries.isNotEmpty())
+            } }
             s.launch {
                 combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
                     .collect { overlay?.refresh() }
@@ -154,6 +179,7 @@ class IslandAccessibilityService : AccessibilityService() {
     companion object {
         const val ACTION_TOGGLE_ISLAND = "toggle_island"
         const val ACTION_OPEN_APP = "open_app"
+        const val EDGE_BAR_GESTURES_ENABLED = "edge_bar_gestures_enabled"
 
         @Volatile var running = false
             private set
@@ -161,14 +187,27 @@ class IslandAccessibilityService : AccessibilityService() {
         @Volatile private var instance: IslandAccessibilityService? = null
 
         /** Debug-build-only preview entry point; no exported broadcast or production UI route. */
-        fun showEdgeBarDebugPreview(): Boolean = instance?.edgeBarRenderer?.showDebugPreview() ?: false
+        fun showEdgeBarDebugPreview(): Boolean {
+            val service = instance ?: return false
+            val shown = service.edgeBarRenderer?.showDebugPreview() ?: false
+            service.edgeBarGestureController?.setAvailable(shown)
+            return shown
+        }
 
         /** Restore the real module contributions after a visual preview. */
         fun restoreEdgeBarEntries(): Boolean {
             val service = instance ?: return false
+            val entries = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value
             val renderer = service.edgeBarRenderer ?: return false
-            renderer.submit(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value)
+            renderer.submit(entries)
+            service.edgeBarGestureController?.setAvailable(entries.isNotEmpty())
             return true
+        }
+
+        /** Debug UI helper; production UI can expose the same explicit opt-in later. */
+        fun setEdgeBarGesturesEnabled(context: android.content.Context, enabled: Boolean) {
+            context.applicationContext.getSharedPreferences("island", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean(EDGE_BAR_GESTURES_ENABLED, enabled).apply()
         }
     }
 }
