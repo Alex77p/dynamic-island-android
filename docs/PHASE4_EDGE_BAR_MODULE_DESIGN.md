@@ -77,7 +77,7 @@ Implementation rules:
 
 Android reserves screen-edge gestures for system navigation on many devices. The implementation must not promise that a swipe gesture is available on every OEM/navigation mode. Test gesture conflicts on gesture and three-button navigation, and on at least one non-Pixel OEM. If a safe gesture cannot be detected without stealing Back navigation, keep the module usable through its host tool/tile and visible Activity; do not work around the conflict with a second overlay permission or an AccessibilityService inside the module.
 
-Windowing behavior is similarly device- and app-dependent. Freeform and split-screen support must be capability-gated; wide bounds are best-effort. Standard launch must remain available for every launchable target and be used when a requested mode is unsupported or rejected.
+Windowing behavior is similarly device- and app-dependent. Windowed, Wide and the half-width Split-screen tile are best-effort freeform requests; Android may ignore or reject them. Standard launch must remain available for every launchable target and is used when a freeform request is rejected.
 
 ## Security and privacy
 
