@@ -80,11 +80,11 @@ class IslandAccessibilityService : AccessibilityService() {
 
     /** The master switch: remove the island window when off, put it back when on. The service keeps running so this is instant. */
     private fun ensureEdgeBar() {
-        if (edgeBarRenderer == null) {
-            edgeBarRenderer = EdgeBarRenderer(this).also { it.attach() }
-        }
+        val renderer = edgeBarRenderer ?: EdgeBarRenderer(this).also { edgeBarRenderer = it }
+        // Never expose a gesture handle that cannot open its corresponding panel.
+        val rendererReady = renderer.attach()
         val entries = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value
-        edgeBarRenderer?.submit(entries)
+        renderer.submit(entries)
         if (edgeBarGestureController == null) {
             edgeBarGestureController = EdgeBarGestureController(
                 this,
@@ -94,7 +94,7 @@ class IslandAccessibilityService : AccessibilityService() {
             )
         }
         edgeBarGestureController?.setConfig(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarGestureConfig.value)
-        edgeBarGestureController?.setAvailable(entries.isNotEmpty())
+        edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
         edgeBarGestureController?.setEnabled(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
     }
 
@@ -136,7 +136,9 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.tools.collect { overlay?.onSettingsChanged() } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { entries ->
                 edgeBarRenderer?.submit(entries)
-                edgeBarGestureController?.setAvailable(entries.isNotEmpty())
+                // Retry a transient overlay attach failure when the module publishes its entries.
+                val rendererReady = edgeBarRenderer?.attach() == true
+                edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
             } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
                 if (!enabled) edgeBarRenderer?.hide()

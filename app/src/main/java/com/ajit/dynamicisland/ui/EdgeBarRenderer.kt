@@ -122,8 +122,8 @@ class EdgeBarRenderer(context: Context) {
         rebuildRows()
     }
 
-    fun attach() {
-        if (attached) return
+    fun attach(): Boolean {
+        if (attached) return true
         val metrics = wm.maximumWindowMetrics
         val screenWidth = metrics.bounds.width()
         val screenHeight = metrics.bounds.height()
@@ -142,15 +142,19 @@ class EdgeBarRenderer(context: Context) {
         (panel.layoutParams as FrameLayout.LayoutParams).width = panelWidth
         panel.requestLayout()
         params.width = (panelWidth + horizontalMargin * 2).coerceAtMost(screenWidth)
-        params.height = screenHeight
+        // The window matches the panel's actual height rather than spanning the whole display.
+        // This keeps taps above/below the panel outside the overlay's touch region.
+        params.height = maxPanelHeight
         try {
             // Use the AccessibilityService-backed WindowManager, not applicationContext's.
             wm.addView(root, params)
             attached = true
             root.translationX = panelWidth + dp(24).toFloat()
+            return true
         } catch (error: Exception) {
             attached = false
             Log.w(TAG, "Unable to attach Edge Bar accessibility overlay", error)
+            return false
         }
     }
 
