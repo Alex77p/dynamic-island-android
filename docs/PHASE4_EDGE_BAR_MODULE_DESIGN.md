@@ -114,9 +114,11 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 
 ### Milestone 4.3 — Gesture engine
 
-**Initial implementation is present; gesture refinement and physical validation are intentionally paused while the remaining non-gesture Phase 4 work is completed.**
+**Native input refinement implemented and automated tests added; physical validation remains deferred to Maturing.**
 
 - Adds a host-owned, default-off edge handle using the AccessibilityService overlay context.
+- Uses Android `VelocityTracker` for fling velocity and `ViewConfiguration` touch-slop/minimum-fling thresholds; fast, deliberate flicks can be recognized without weakening the configured distance threshold for slower swipes.
+- Cancels ambiguous multi-pointer gestures and recycles velocity tracking on up, cancel, and detach to avoid stale gesture state.
 - The transparent 48 dp touch target is inset 32 dp from the physical right edge; only a narrow pill is visible, leaving the usual system-back start zone unobstructed.
 - Tap toggles the panel; an inward horizontal swipe opens it; an outward swipe dismisses it.
 - The handle is non-focusable and does not consume Android Back. The existing host renderer remains non-touchable; the handle is the only touch target in this milestone.
@@ -188,7 +190,13 @@ modules/edgebar/THIRD_PARTY_NOTICES.md.
 The module stores only the preview/appearance fields it uses. It publishes validated
 appearance values through the existing module payload; the host-owned gesture surface
 renders the configured pill, color, opacity, thickness, height, side and vertical position.
-The touch classifier and gesture actions are unchanged by this appearance integration.
+The upstream `EdgeHandleView.kt` was audited as a behavioral reference. Its independent
+automation/root/Shizuku pass-through, brightness/volume seek, drag-to-reposition, and
+internal-insets machinery were not transplanted because those paths depend on Smart Edge's
+own services and permissions. The host implementation instead uses native
+`VelocityTracker` and `ViewConfiguration` thresholds for fast-flick recognition, explicit
+multi-pointer cancellation, and deterministic tracker cleanup while preserving our existing
+SDK action contract and host-owned overlay boundary.
 
 Independent Smart Edge overlay/accessibility/notification services and root/Shizuku
 automation are not copied into the module. The host continues to own its single overlay

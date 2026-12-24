@@ -70,14 +70,6 @@ class EdgeBarGestureClassifierTest {
         )
     }
 
-    @Test fun secondPointerCancelsGestureAtInputLayer() {
-        // Multi-pointer cancellation is enforced by the controller before classification.
-        assertEquals(EdgeBarGesture.NONE, classify(-120f, 0f, defaults, true, velocityX = -2000f, elapsedMs = 100L).let {
-            // The classifier itself remains deterministic; controller cancellation prevents dispatch.
-            EdgeBarGesture.NONE
-        })
-    }
-
     private fun classify(
         dx: Float,
         dy: Float,
