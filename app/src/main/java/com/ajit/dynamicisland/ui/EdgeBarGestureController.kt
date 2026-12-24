@@ -11,7 +11,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
 import com.ajit.dynamicisland.sdk.EdgeBarContract as C
@@ -69,17 +71,31 @@ internal data class EdgeBarGestureSettings(
     }
 }
 
-/** Pure classifier: thresholds are user-tunable, bounded by the SDK contract. */
+/** Pure classifier using native touch-slop and fling thresholds supplied by the View. */
 internal object EdgeBarGestureClassifier {
-    fun classify(dx: Float, dy: Float, elapsedMs: Long, density: Float, settings: EdgeBarGestureSettings, fromRight: Boolean): EdgeBarGesture {
+    fun classify(
+        dx: Float,
+        dy: Float,
+        velocityX: Float,
+        elapsedMs: Long,
+        density: Float,
+        touchSlopPx: Float,
+        minimumFlingVelocityPxPerSecond: Float,
+        settings: EdgeBarGestureSettings,
+        fromRight: Boolean
+    ): EdgeBarGesture {
         if (elapsedMs < 0L || elapsedMs > settings.maxDurationMs) return EdgeBarGesture.NONE
         val distance = settings.swipeDistanceDp * density
         val inward = if (fromRight) dx < 0f else dx > 0f
-        val horizontal = abs(dx) >= distance && abs(dx) > abs(dy) * settings.angleRatio
+        val horizontalDirection = abs(dx) > abs(dy) * settings.angleRatio
+        val movedBeyondTapSlop = abs(dx) >= touchSlopPx * 2f
+        val distanceSwipe = abs(dx) >= distance
+        val fastFlick = abs(velocityX) >= minimumFlingVelocityPxPerSecond && movedBeyondTapSlop
+        val horizontal = horizontalDirection && (distanceSwipe || fastFlick)
         return when {
             horizontal && inward -> EdgeBarGesture.OPEN
             horizontal && !inward -> EdgeBarGesture.DISMISS
-            abs(dx) <= 12f * density && abs(dy) <= 12f * density -> EdgeBarGesture.TAP
+            abs(dx) <= touchSlopPx && abs(dy) <= touchSlopPx -> EdgeBarGesture.TAP
             else -> EdgeBarGesture.NONE
         }
     }
@@ -101,7 +117,13 @@ class EdgeBarGestureController(
     private val density = serviceContext.resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
 
-    private data class TouchState(var downX: Float = 0f, var downY: Float = 0f, var downAt: Long = 0L)
+    private data class TouchState(
+        var downX: Float = 0f,
+        var downY: Float = 0f,
+        var downAt: Long = 0L,
+        var velocityTracker: VelocityTracker? = null,
+        var cancelled: Boolean = false
+    )
     private data class Handle(val view: FrameLayout, val glyph: EdgeBarHandleGlyphView, val params: WindowManager.LayoutParams, val fromRight: Boolean, val touch: TouchState = TouchState())
     private val handles = mutableMapOf<Boolean, Handle>()
     private var enabled = false
@@ -124,7 +146,11 @@ class EdgeBarGestureController(
     }
 
     fun detach() {
-        handles.values.forEach { runCatching { wm.removeView(it.view) } }
+        handles.values.forEach { handle ->
+            handle.touch.velocityTracker?.recycle()
+            handle.touch.velocityTracker = null
+            runCatching { wm.removeView(handle.view) }
+        }
         handles.clear()
     }
 
@@ -201,21 +227,49 @@ class EdgeBarGestureController(
     private fun onTouch(view: View, touch: TouchState, fromRight: Boolean, event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                touch.velocityTracker?.recycle()
+                touch.velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
                 touch.downX = event.rawX
                 touch.downY = event.rawY
                 touch.downAt = event.eventTime
+                touch.cancelled = false
                 view.parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
+            MotionEvent.ACTION_MOVE -> {
+                touch.velocityTracker?.addMovement(event)
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+                // A second pointer makes this edge gesture ambiguous; do not dispatch an action.
+                touch.cancelled = true
+                return true
+            }
             MotionEvent.ACTION_UP -> {
-                val gesture = EdgeBarGestureClassifier.classify(
-                    event.rawX - touch.downX,
-                    event.rawY - touch.downY,
-                    event.eventTime - touch.downAt,
-                    density,
-                    settings,
-                    fromRight
-                )
+                val tracker = touch.velocityTracker
+                tracker?.addMovement(event)
+                tracker?.computeCurrentVelocity(1000)
+                val velocityX = tracker?.xVelocity ?: 0f
+                val touchSlop = ViewConfiguration.get(serviceContext).scaledTouchSlop.toFloat()
+                val minFlingVelocity = ViewConfiguration.get(serviceContext).scaledMinimumFlingVelocity.toFloat()
+                val gesture = if (touch.cancelled) {
+                    EdgeBarGesture.NONE
+                } else {
+                    EdgeBarGestureClassifier.classify(
+                        dx = event.rawX - touch.downX,
+                        dy = event.rawY - touch.downY,
+                        velocityX = velocityX,
+                        elapsedMs = event.eventTime - touch.downAt,
+                        density = density,
+                        touchSlopPx = touchSlop,
+                        minimumFlingVelocityPxPerSecond = minFlingVelocity,
+                        settings = settings,
+                        fromRight = fromRight
+                    )
+                }
+                tracker?.recycle()
+                touch.velocityTracker = null
+                touch.cancelled = false
                 when (gesture) {
                     EdgeBarGesture.OPEN -> { performAction(settings.inwardAction); feedback(view) }
                     EdgeBarGesture.DISMISS -> { performAction(settings.outwardAction); feedback(view) }
@@ -224,8 +278,14 @@ class EdgeBarGestureController(
                 }
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> return true
+            MotionEvent.ACTION_CANCEL -> {
+                touch.velocityTracker?.recycle()
+                touch.velocityTracker = null
+                touch.cancelled = false
+                return true
+            }
         }
+        touch.velocityTracker?.addMovement(event)
         return true
     }
 
