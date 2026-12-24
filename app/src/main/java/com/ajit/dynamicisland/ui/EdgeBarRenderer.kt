@@ -164,6 +164,7 @@ class EdgeBarRenderer(context: Context) {
         shown = true
         root.animate().cancel()
         root.visibility = View.VISIBLE
+        setTouchEnabled(true)
         root.alpha = 0f
         root.scaleX = 0.985f
         root.scaleY = 0.985f
@@ -195,6 +196,7 @@ class EdgeBarRenderer(context: Context) {
             root.translationX = target
             root.alpha = 0f
             root.visibility = View.GONE
+            setTouchEnabled(false)
         } else {
             motion = SpringAnimation(root, DynamicAnimation.TRANSLATION_X, target).apply {
                 spring = SpringForce(target).apply {
@@ -202,7 +204,7 @@ class EdgeBarRenderer(context: Context) {
                     dampingRatio = 0.92f
                 }
                 addEndListener { _, canceled, _, _ ->
-                    if (!canceled && !shown) root.visibility = View.GONE
+                    if (!canceled && !shown) { root.visibility = View.GONE; setTouchEnabled(false) }
                 }
                 start()
             }
@@ -227,6 +229,48 @@ class EdgeBarRenderer(context: Context) {
         if (attached) runCatching { wm.removeView(root) }
         attached = false
         shown = false
+    }
+
+    private fun setTouchEnabled(enabled: Boolean) {
+        if (!attached) return
+        val touchFlag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        params.flags = if (enabled) params.flags and touchFlag.inv() else params.flags or touchFlag
+        runCatching { wm.updateViewLayout(root, params) }
+    }
+
+    /** Re-resolve the package at tap time; only the selected package is ever launched. */
+    private fun launch(entry: EdgeBarEntry) {
+        val intent = try { app.packageManager.getLaunchIntentForPackage(entry.packageName) } catch (_: Exception) { null }
+        if (intent == null) { hide(); return }
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            when (entry.launchMode) {
+                EdgeBarContract.MODE_SPLIT_SCREEN ->
+                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                else -> Unit
+            }
+            if (entry.launchMode == EdgeBarContract.MODE_WIDE) {
+                val bounds = android.graphics.Rect(
+                    (wm.maximumWindowMetrics.bounds.width() * 0.08f).toInt(),
+                    (wm.maximumWindowMetrics.bounds.height() * 0.08f).toInt(),
+                    (wm.maximumWindowMetrics.bounds.width() * 0.92f).toInt(),
+                    (wm.maximumWindowMetrics.bounds.height() * 0.92f).toInt()
+                )
+                val options = android.app.ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
+                app.startActivity(intent, options)
+            } else {
+                app.startActivity(intent)
+            }
+        } catch (error: Exception) {
+            // Freeform/windowed and Last Used are best-effort until Android exposes a
+            // reliable public capability/confirmation API. Standard remains universal.
+            val fallback = app.packageManager.getLaunchIntentForPackage(entry.packageName)
+            if (fallback != null) {
+                fallback.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { app.startActivity(fallback) }
+            }
+        }
+        hide()
     }
 
     private fun reducedMotion(): Boolean =
@@ -269,6 +313,9 @@ class EdgeBarRenderer(context: Context) {
                 setImageDrawable(icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
+            row.isClickable = true
+            row.isFocusable = true
+            row.setOnClickListener { launch(entry) }
             row.addView(image, LinearLayout.LayoutParams(dp(42), dp(42)))
             row.addView(TextView(app).apply {
                 text = label.take(48)
