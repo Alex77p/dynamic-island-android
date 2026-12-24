@@ -119,7 +119,7 @@ data class EdgeBarEntry(
 }
 
 object EdgeBarPayload {
-    fun create(entries: List<EdgeBarEntry>, enabled: Boolean = false): Bundle {
+    fun create(entries: List<EdgeBarEntry>, enabled: Boolean = false, gestureConfig: Bundle? = null): Bundle {
         require(entries.size <= EdgeBarContract.MAX_ENTRIES) {
             "Edge Bar supports at most ${EdgeBarContract.MAX_ENTRIES} entries"
         }
@@ -127,6 +127,7 @@ object EdgeBarPayload {
             putInt(EdgeBarContract.K_VERSION, EdgeBarContract.PAYLOAD_VERSION)
             putBoolean(EdgeBarContract.K_ENABLED, enabled)
             putParcelableArrayList(EdgeBarContract.K_ENTRIES, ArrayList(entries.map { it.toBundle() }))
+            gestureConfig?.let { putBundle(EdgeBarContract.K_GESTURE, Bundle(it)) }
         }
         return requireNotNull(EdgeBarContract.validate(raw)) { "Invalid Edge Bar entries" }
     }
