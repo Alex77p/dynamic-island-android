@@ -482,7 +482,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 animator.cancel()
             }
         }
-        fun applyPreferences() {
+        fun applyPreferences(changedKey: String? = null) {
             val alignment = when (prefs.mediaControlAlignment) {
                 "START" -> android.view.Gravity.START
                 "END" -> android.view.Gravity.END
@@ -509,12 +509,14 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 artParams.height = dp(if (prefs.fullCoverAlbumArt) 190 else 150)
                 art.layoutParams = artParams
             }
-            card.removeAllViews()
-            prefs.mediaLayersOrder.forEach { key ->
-                layers[key]?.let { layer ->
-                    card.addView(layer, LinearLayout.LayoutParams(-1, -2).apply {
-                        if (key != "SLIDER") topMargin = dp(9)
-                    })
+            if (changedKey == null || changedKey == Prefs.MEDIA_LAYERS_ORDER) {
+                card.removeAllViews()
+                prefs.mediaLayersOrder.forEach { key ->
+                    layers[key]?.let { layer ->
+                        card.addView(layer, LinearLayout.LayoutParams(-1, -2).apply {
+                            if (key != "SLIDER") topMargin = dp(9)
+                        })
+                    }
                 }
             }
             syncAnimator(spinAnimator, prefs.spinningAlbumArt)
@@ -528,7 +530,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             Prefs.MEDIA_CONTROLS_SCALE, Prefs.MEDIA_LYRICS_SCALE
         )
         val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in previewPreferenceKeys) applyPreferences()
+            if (key in previewPreferenceKeys) applyPreferences(key)
         }
         card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
