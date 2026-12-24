@@ -23,6 +23,8 @@ object IslandContract {
     const val META_DEVELOPER = "com.ajit.dynamicisland.module.DEVELOPER"
     /** Development only: accept any host build (e.g. a debug-signed Dynamic Island). */
     const val META_TRUST_ANY_HOST = "com.ajit.dynamicisland.module.TRUST_ANY_HOST"
+    /** Optional expected host package for build variants; release modules default to HOST_PACKAGE. */
+    const val META_HOST_PACKAGE = "com.ajit.dynamicisland.module.HOST_PACKAGE"
 
     // ---- describe() ----
     const val K_TOOLS = "tools"            // ArrayList<Bundle>
