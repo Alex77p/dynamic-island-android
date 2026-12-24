@@ -142,7 +142,9 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 }.setNegativeButton("Cancel", null).show()
         })
 
-        media.add(hig.action("Interactive music preview") { showMusicPreview() })
+        media.add(hig.note("Live preview", "Change the controls below while this preview stays visible. Demo playback is isolated from your real music session."))
+        media.add(buildMusicPreview())
+        sw(media, "Ambient album wave", Prefs.AMBIENT_ALBUM_WAVE, false, "Animated wave overlay on expanded album artwork")
 
         val spring = hig.section(column, "Liquid spring motion", "Tune how the pill expands and contracts. Android's reduced-motion setting still takes priority.")
         slider(spring, "Spring stiffness", Prefs.SPRING_STIFFNESS, 200f, 1200f, 500f)
@@ -168,192 +170,381 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
 
 
     /**
-     * Local demo player: it has no MediaController reference, so preview controls
-     * and seeking can never affect another app's active playback session.
+     * Inline demo player. It reads the real customization preferences but owns
+     * only local demo state; no MediaController or transport controls are used.
      */
-    private fun showMusicPreview() {
+    private fun buildMusicPreview(): View {
         val density = a.resources.displayMetrics.density
         fun dp(value: Int) = (value * density + 0.5f).toInt()
+        data class DemoTrack(
+            val title: String,
+            val artist: String,
+            val duration: Long,
+            val lyrics: List<Pair<Long, String>>
+        )
         val tracks = listOf(
-            Triple("Midnight Drive", "Neon Avenue", 214_000L),
-            Triple("Ocean Between Us", "The Satellites", 187_000L),
-            Triple("Afterglow", "Paper Planets", 242_000L)
+            DemoTrack("Midnight Drive", "Neon Avenue", 214_000L, listOf(
+                0L to "♪ The city lights are fading",
+                28_000L to "♪ We keep moving through the night",
+                56_000L to "♪ The skyline starts to glow",
+                84_000L to "♪ And every road leads home"
+            )),
+            DemoTrack("Ocean Between Us", "The Satellites", 187_000L, listOf(
+                0L to "♪ Waves are calling from afar",
+                25_000L to "♪ We are closer than we know",
+                51_000L to "♪ Across the blue we find our way"
+            )),
+            DemoTrack("Afterglow", "Paper Planets", 242_000L, listOf(
+                0L to "♪ Leave a little light behind",
+                32_000L to "♪ Watch the colours come alive",
+                64_000L to "♪ We can start another day"
+            ))
         )
         var trackIndex = 0
         var positionMs = 42_000L
         var playing = true
-        fun durationMs() = tracks[trackIndex].third
-        var refreshPreview: () -> Unit = {}
-        val alignment = when (prefs.mediaControlAlignment) {
-            "START" -> android.view.Gravity.START
-            "END" -> android.view.Gravity.END
-            else -> android.view.Gravity.CENTER
+        fun durationMs() = tracks[trackIndex].duration
+        fun format(ms: Long): String {
+            val seconds = (ms.coerceAtLeast(0L) / 1000L)
+            return "%d:%02d".format(seconds / 60, seconds % 60)
         }
-        val foreground = Color.WHITE
-        val secondary = 0xFFD7D7DC.toInt()
-        val root = LinearLayout(a).apply {
+
+        val card = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF17171B.toInt()); cornerRadius = dp(22).toFloat()
+                setColor(0xFF17171B.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0x334C4C55)
             }
         }
         val art = android.widget.FrameLayout(a).apply {
+            clipToOutline = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        val artBackdrop = View(a).apply {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF473C8B.toInt(), 0xFFB34E76.toInt(), 0xFFE29B58.toInt())
-            ).apply { cornerRadius = dp(18).toFloat() }
-            clipToOutline = true
-            minimumHeight = dp(150)
+                intArrayOf(0xFF403B83.toInt(), 0xFF9C477E.toInt(), 0xFFE39A58.toInt())
+            ).apply { cornerRadius = dp(14).toFloat() }
         }
+        art.addView(artBackdrop, android.widget.FrameLayout.LayoutParams(-1, -1))
         val artGlyph = android.widget.TextView(a).apply {
-            text = "♪"; textSize = 54f; gravity = android.view.Gravity.CENTER
-            setTextColor(0xDFFFFFFF.toInt())
+            text = "♫"
+            textSize = 58f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(0xEFFFFFFF.toInt())
+            contentDescription = "Sample album artwork"
         }
         art.addView(artGlyph, android.widget.FrameLayout.LayoutParams(-1, -1))
-        if (prefs.spinningAlbumArt) {
-            val spin = android.animation.ValueAnimator.ofFloat(0f, 360f).apply {
-                duration = 12_000L; repeatCount = android.animation.ValueAnimator.INFINITE
-                interpolator = android.view.animation.LinearInterpolator()
-                addUpdateListener { artGlyph.rotation = it.animatedValue as Float }
+
+        var wavePhase = 0f
+        val ambientWave = object : View(a) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeWidth = dp(2).toFloat()
             }
-            art.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) { spin.start() }
-                override fun onViewDetachedFromWindow(v: View) { spin.cancel(); artGlyph.rotation = 0f }
-            })
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                if (width <= 0 || height <= 0) return
+                paint.color = 0xDFFFFFFF.toInt()
+                for (row in 0..2) {
+                    val base = height * (0.62f + row * 0.09f)
+                    val amplitude = dp(4 + row * 2).toFloat()
+                    val path = android.graphics.Path().apply { moveTo(0f, base) }
+                    var x = 0f
+                    while (x <= width) {
+                        val angle = (x / width.toFloat() * Math.PI * 2.4 + wavePhase + row * 1.1).toFloat()
+                        path.lineTo(x, base + kotlin.math.sin(angle) * amplitude)
+                        x += dp(3).coerceAtLeast(1).toFloat()
+                    }
+                    paint.alpha = 160 - row * 35
+                    canvas.drawPath(path, paint)
+                }
+            }
         }
-        if (prefs.mediaBlurEqualizer) {
-            art.addView(android.widget.TextView(a).apply {
-                text = "▂  ▅  ▃  ▆  ▄"; textSize = 16f
-                setTextColor(0xDFFFFFFF.toInt()); gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
-                setPadding(0, 0, 0, dp(12))
-            }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        art.addView(ambientWave, android.widget.FrameLayout.LayoutParams(-1, -1))
+
+        var equalizerPhase = 0f
+        val equalizer = object : View(a) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xEFFFFFFF.toInt()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeWidth = dp(4).toFloat()
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val count = 5
+                val gap = dp(9).toFloat()
+                val total = count * dp(4) + (count - 1) * gap
+                val left = (width - total) / 2f
+                val base = height - dp(18).toFloat()
+                for (i in 0 until count) {
+                    val wave = kotlin.math.abs(kotlin.math.sin(equalizerPhase + i * 0.85))
+                    val barHeight = dp(8).toFloat() + dp(23).toFloat() * wave.toFloat()
+                    val x = left + i * (dp(4) + gap) + dp(2).toFloat()
+                    canvas.drawLine(x, base - barHeight, x, base, paint)
+                }
+            }
         }
-        if (android.os.Build.VERSION.SDK_INT >= 31 && prefs.blurMediaArt) {
-            art.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                dp(9).toFloat(), dp(9).toFloat(), android.graphics.Shader.TileMode.CLAMP
-            ))
-        }
+        art.addView(equalizer, android.widget.FrameLayout.LayoutParams(-1, -1))
+
         val title = android.widget.TextView(a).apply {
-            text = tracks[trackIndex].first; textSize = 17f
-            setTextColor(foreground); setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = alignment; maxLines = 1
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            maxLines = 1
+            gravity = android.view.Gravity.CENTER
         }
         val artist = android.widget.TextView(a).apply {
-            text = tracks[trackIndex].second; textSize = 13f; setTextColor(secondary); gravity = alignment
+            textSize = 12f
+            setTextColor(0xFFD7D7DC.toInt())
+            maxLines = 1
+            gravity = android.view.Gravity.CENTER
         }
         val coverAndTitle = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL; gravity = alignment
-            addView(art, LinearLayout.LayoutParams(-1, dp(if (prefs.fullCoverAlbumArt) 190 else 150)))
-            addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            orientation = LinearLayout.VERTICAL
+            addView(art, LinearLayout.LayoutParams(-1, dp(150)))
+            addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
             addView(artist, LinearLayout.LayoutParams(-1, -2))
         }
-        val progress = android.widget.SeekBar(a).apply {
-            max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(foreground)
-            thumbTintList = android.content.res.ColorStateList.valueOf(foreground)
+
+        val progress = object : View(a) {
+            var fraction = 0f
+                set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+            var wavy = true
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeWidth = dp(2).toFloat()
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat()
+                if (w <= 0f) return
+                val center = height / 2f
+                paint.color = 0x66777780
+                canvas.drawLine(0f, center, w, center, paint)
+                val end = w * fraction
+                paint.color = Color.WHITE
+                val path = android.graphics.Path().apply { moveTo(0f, center) }
+                var x = 0f
+                while (x <= end) {
+                    val offset = if (wavy) kotlin.math.sin(x / w * Math.PI * 8).toFloat() * dp(2) else 0f
+                    path.lineTo(x, center + offset)
+                    x += dp(2).coerceAtLeast(1).toFloat()
+                }
+                if (end > 0f && end < w) path.lineTo(end, center)
+                canvas.drawPath(path, paint)
+                canvas.drawCircle(end, center, dp(4).toFloat(), paint.apply { style = android.graphics.Paint.Style.FILL })
+                paint.style = android.graphics.Paint.Style.STROKE
+            }
+        }.apply { contentDescription = "Seek through demo track" }
+        val elapsed = android.widget.TextView(a).apply {
+            textSize = 10f
+            setTextColor(0xFFD7D7DC.toInt())
         }
-        val times = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        val elapsed = android.widget.TextView(a).apply { setTextColor(secondary); textSize = 11f }
-        val remaining = android.widget.TextView(a).apply { setTextColor(secondary); textSize = 11f; gravity = android.view.Gravity.END }
-        times.addView(elapsed, LinearLayout.LayoutParams(0, -2, 1f))
-        times.addView(remaining, LinearLayout.LayoutParams(0, -2, 1f))
+        val remaining = android.widget.TextView(a).apply {
+            textSize = 10f
+            setTextColor(0xFFD7D7DC.toInt())
+            gravity = android.view.Gravity.END
+        }
+        val times = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(elapsed, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(remaining, LinearLayout.LayoutParams(0, -2, 1f))
+        }
         val timeline = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            addView(progress, LinearLayout.LayoutParams(-1, dp(28)))
+            addView(progress, LinearLayout.LayoutParams(-1, dp(18)))
             addView(times, LinearLayout.LayoutParams(-1, -2))
         }
+
         val controls = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = alignment
-            scaleX = prefs.mediaControlsScale; scaleY = prefs.mediaControlsScale
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
         }
-        fun control(label: String, description: String, size: Int, action: () -> Unit) {
-            controls.addView(android.widget.TextView(a).apply {
-                text = label; textSize = if (label == "Ⅱ" || label == "▶") 25f else 21f
-                setTextColor(foreground); gravity = android.view.Gravity.CENTER
+        fun makeControl(label: String, description: String, action: () -> Unit) =
+            android.widget.TextView(a).apply {
+                text = label
+                textSize = if (label == "Ⅱ" || label == "▶") 23f else 19f
+                setTextColor(Color.WHITE)
+                gravity = android.view.Gravity.CENTER
                 contentDescription = description
                 background = androidx.core.content.ContextCompat.getDrawable(a, R.drawable.ripple_round)
                 setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(dp(size), dp(48)).apply {
-                marginStart = dp(8); marginEnd = dp(8)
+            }
+        val previous = makeControl("⏮", "Previous demo track") {
+            trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
+            positionMs = 0L
+            updateDemo()
+        }
+        val play = makeControl("Ⅱ", "Toggle demo playback") {
+            playing = !playing
+            play.text = if (playing) "Ⅱ" else "▶"
+        }
+        val next = makeControl("⏭", "Next demo track") {
+            trackIndex = (trackIndex + 1) % tracks.size
+            positionMs = 0L
+            updateDemo()
+        }
+        listOf(previous, play, next).forEachIndexed { index, view ->
+            controls.addView(view, LinearLayout.LayoutParams(dp(if (index == 1) 52 else 44), dp(46)).apply {
+                marginStart = dp(7)
+                marginEnd = dp(7)
             })
         }
-        val playButton = android.widget.TextView(a).apply {
-            text = "Ⅱ"; textSize = 25f; setTextColor(foreground); gravity = android.view.Gravity.CENTER
-            background = androidx.core.content.ContextCompat.getDrawable(a, R.drawable.ripple_round)
-            contentDescription = "Toggle demo playback"
-        }
-        control("⏮", "Previous demo track", 44) {
-            trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
-            positionMs = 0L; refreshPreview()
-        }
-        controls.addView(playButton, LinearLayout.LayoutParams(dp(52), dp(48)).apply {
-            marginStart = dp(8); marginEnd = dp(8)
-        })
-        control("⏭", "Next demo track", 44) {
-            trackIndex = (trackIndex + 1) % tracks.size
-            positionMs = 0L; refreshPreview()
-        }
-        playButton.setOnClickListener {
-            playing = !playing
-            playButton.text = if (playing) "Ⅱ" else "▶"
-        }
+
         val lyrics = android.widget.TextView(a).apply {
-            text = "♪  The city lights are fading\n♪  But we're still wide awake"
-            textSize = 13f * prefs.mediaLyricsScale
-            setTextColor(foreground); gravity = android.view.Gravity.CENTER; maxLines = 2
-            visibility = if (prefs.showMediaLyrics) View.VISIBLE else View.GONE
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            includeFontPadding = false
         }
-        val layers = mapOf(
+        val layers = linkedMapOf(
             "COVER_AND_TITLE" to coverAndTitle,
             "SLIDER" to timeline,
             "CONTROLS" to controls,
             "LYRICS" to lyrics
         )
-        prefs.mediaLayersOrder.forEach { key ->
-            layers[key]?.let { layer ->
-                root.addView(layer, LinearLayout.LayoutParams(-1, -2).apply {
-                    if (key != "SLIDER") topMargin = dp(10)
-                })
-            }
-        }
-        fun format(ms: Long): String {
-            val seconds = (ms / 1000).coerceAtLeast(0)
-            return "%d:%02d".format(seconds / 60, seconds % 60)
-        }
-        refreshPreview = {
-            title.text = tracks[trackIndex].first
-            artist.text = tracks[trackIndex].second
-            progress.progress = (positionMs * 1000 / durationMs()).toInt()
+        fun updateDemo() {
+            val track = tracks[trackIndex]
+            title.text = track.title
+            artist.text = track.artist
+            progress.fraction = positionMs.toFloat() / durationMs().coerceAtLeast(1L)
             elapsed.text = format(positionMs)
             remaining.text = "-${format(durationMs() - positionMs)}"
+            lyrics.text = track.lyrics.lastOrNull { it.first <= positionMs }?.second ?: track.lyrics.first().second
         }
-        refreshPreview()
-        progress.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
-                if (fromUser) { positionMs = durationMs() * value / 1000; refreshPreview() }
+        progress.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE,
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (view.width > 0) {
+                        positionMs = (durationMs() * (event.x / view.width.toFloat()).coerceIn(0f, 1f)).toLong()
+                        updateDemo()
+                    }
+                    true
+                }
+                else -> false
             }
-            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
-        })
+        }
+
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val ticker = object : Runnable {
             override fun run() {
+                if (!card.isAttachedToWindow) return
                 if (playing) {
-                    positionMs = if (positionMs + 1000L >= durationMs()) 0L else positionMs + 1000L
-                    refreshPreview()
+                    positionMs = if (positionMs + 500L >= durationMs()) 0L else positionMs + 500L
+                    updateDemo()
                 }
-                handler.postDelayed(this, 1000L)
+                handler.postDelayed(this, 500L)
             }
         }
-        val dialog = MaterialAlertDialogBuilder(a)
-            .setTitle("Music player · Live demo")
-            .setView(root)
-            .setPositiveButton("Close", null)
-            .create()
-        dialog.setOnShowListener { handler.postDelayed(ticker, 1000L) }
-        dialog.setOnDismissListener { handler.removeCallbacks(ticker) }
-        dialog.show()
+        val spinAnimator = android.animation.ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 12_000L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { artGlyph.rotation = it.animatedValue as Float }
+        }
+        val waveAnimator = android.animation.ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 4_200L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                wavePhase = it.animatedValue as Float
+                ambientWave.invalidate()
+            }
+        }
+        val equalizerAnimator = android.animation.ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 850L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                equalizerPhase = it.animatedValue as Float
+                equalizer.invalidate()
+            }
+        }
+        fun syncAnimator(animator: android.animation.ValueAnimator, enabled: Boolean) {
+            if (enabled && card.isAttachedToWindow) {
+                if (!animator.isStarted) animator.start()
+            } else if (!enabled || !card.isAttachedToWindow) {
+                animator.cancel()
+            }
+        }
+        fun applyPreferences() {
+            val alignment = when (prefs.mediaControlAlignment) {
+                "START" -> android.view.Gravity.START
+                "END" -> android.view.Gravity.END
+                else -> android.view.Gravity.CENTER
+            }
+            title.gravity = alignment
+            artist.gravity = alignment
+            coverAndTitle.gravity = alignment
+            controls.gravity = alignment
+            controls.scaleX = prefs.mediaControlsScale
+            controls.scaleY = prefs.mediaControlsScale
+            lyrics.textSize = 12f * prefs.mediaLyricsScale
+            lyrics.visibility = if (prefs.showMediaLyrics) View.VISIBLE else View.GONE
+            progress.wavy = prefs.wavyProgressBar
+            ambientWave.visibility = if (prefs.ambientAlbumWave) View.VISIBLE else View.GONE
+            equalizer.visibility = if (prefs.mediaBlurEqualizer) View.VISIBLE else View.GONE
+            artBackdrop.setRenderEffect(
+                if (android.os.Build.VERSION.SDK_INT >= 31 && prefs.blurMediaArt)
+                    android.graphics.RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), android.graphics.Shader.TileMode.CLAMP)
+                else null
+            )
+            val artParams = art.layoutParams
+            if (artParams != null && artParams.height != dp(if (prefs.fullCoverAlbumArt) 190 else 150)) {
+                artParams.height = dp(if (prefs.fullCoverAlbumArt) 190 else 150)
+                art.layoutParams = artParams
+            }
+            card.removeAllViews()
+            prefs.mediaLayersOrder.forEach { key ->
+                layers[key]?.let { layer ->
+                    card.addView(layer, LinearLayout.LayoutParams(-1, -2).apply {
+                        if (key != "SLIDER") topMargin = dp(9)
+                    })
+                }
+            }
+            syncAnimator(spinAnimator, prefs.spinningAlbumArt)
+            syncAnimator(waveAnimator, prefs.ambientAlbumWave)
+            syncAnimator(equalizerAnimator, prefs.mediaBlurEqualizer)
+        }
+        val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            applyPreferences()
+        }
+        card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                prefs.sp.registerOnSharedPreferenceChangeListener(preferenceListener)
+                applyPreferences()
+                handler.removeCallbacks(ticker)
+                handler.postDelayed(ticker, 500L)
+            }
+            override fun onViewDetachedFromWindow(v: View) {
+                prefs.sp.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+                handler.removeCallbacks(ticker)
+                spinAnimator.cancel()
+                waveAnimator.cancel()
+                equalizerAnimator.cancel()
+            }
+        })
+        updateDemo()
+        // Apply once before attachment; the attach callback also registers live updates.
+        val initialAlignment = when (prefs.mediaControlAlignment) {
+            "START" -> android.view.Gravity.START
+            "END" -> android.view.Gravity.END
+            else -> android.view.Gravity.CENTER
+        }
+        title.gravity = initialAlignment
+        artist.gravity = initialAlignment
+        return card
     }
 
     private fun check() = hig.text("✓", Hig.Style.HEADLINE, hig.blue)
