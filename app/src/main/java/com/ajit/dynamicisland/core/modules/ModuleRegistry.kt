@@ -93,6 +93,8 @@ object ModuleRegistry {
     val edgeBarEntries: StateFlow<List<EdgeBarEntry>> = _edgeBarEntries
     private val _edgeBarEnabled = MutableStateFlow(false)
     val edgeBarEnabled: StateFlow<Boolean> = _edgeBarEnabled
+    private val _edgeBarGestureConfig = MutableStateFlow(Bundle())
+    val edgeBarGestureConfig: StateFlow<Bundle> = _edgeBarGestureConfig
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -306,6 +308,7 @@ object ModuleRegistry {
         var tile: ModuleTile? = null
         var edgeBarPayload: Bundle? = null
         var edgeBarEnabled: Boolean = false
+        var edgeBarGestureConfig: Bundle? = null
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -329,6 +332,7 @@ object ModuleRegistry {
             tile = null
             edgeBarPayload = null
             edgeBarEnabled = false
+            edgeBarGestureConfig = null
             clearCards(this)
             publish()
         }
@@ -422,11 +426,11 @@ object ModuleRegistry {
         override fun setEdgeBar(payload: Bundle?) {
             if (payload == null || Binder.getCallingUid() != c.uid) return
             val validated = EdgeBarContract.validate(payload) ?: return
-            main.post { if (c.module != null) { c.edgeBarPayload = validated; c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false); publish() } }
+            main.post { if (c.module != null) { c.edgeBarPayload = validated; c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false); c.edgeBarGestureConfig = validated.getBundle(EdgeBarContract.K_GESTURE); publish() } }
         }
         override fun clearEdgeBar() {
             if (Binder.getCallingUid() != c.uid) return
-            main.post { c.edgeBarPayload = null; c.edgeBarEnabled = false; publish() }
+            main.post { c.edgeBarPayload = null; c.edgeBarEnabled = false; c.edgeBarGestureConfig = null; publish() }
         }
     }
 
@@ -577,6 +581,7 @@ object ModuleRegistry {
         }
         _edgeBarEntries.value = edgeEntries.distinctBy { it.packageName }.take(EdgeBarContract.MAX_ENTRIES)
         _edgeBarEnabled.value = edgeEnabled
+        _edgeBarGestureConfig.value = conns.values.firstNotNullOfOrNull { it.edgeBarGestureConfig }?.let { Bundle(it) } ?: Bundle()
     }
 
     @Volatile private var preview = false
