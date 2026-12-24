@@ -17,6 +17,26 @@ object EdgeBarContract {
     const val K_PACKAGE = "packageName"
     const val K_LABEL = "label"
     const val K_LAUNCH_MODE = "launchMode"
+    const val K_GESTURE = "gesture"
+    const val G_ENABLED = "enabled"
+    const val G_SIDE = "side"
+    const val G_SWIPE_DISTANCE = "swipeDistanceDp"
+    const val G_MAX_DURATION = "maxDurationMs"
+    const val G_ANGLE_RATIO = "angleRatio"
+    const val G_EDGE_INSET = "edgeInsetDp"
+    const val G_HANDLE_SIZE = "handleSizeDp"
+    const val G_TAP_ACTION = "tapAction"
+    const val G_INWARD_ACTION = "inwardAction"
+    const val G_OUTWARD_ACTION = "outwardAction"
+    const val G_HAPTICS = "haptics"
+
+    const val SIDE_RIGHT = "right"
+    const val SIDE_LEFT = "left"
+    const val SIDE_BOTH = "both"
+    const val ACTION_NONE = "none"
+    const val ACTION_OPEN = "open"
+    const val ACTION_TOGGLE = "toggle"
+    const val ACTION_DISMISS = "dismiss"
 
     const val MODE_STANDARD = "standard"
     const val MODE_WINDOWED = "windowed"
@@ -56,10 +76,30 @@ object EdgeBarContract {
                 putString(K_LAUNCH_MODE, mode)
             }
         }
+        val gesture = payload.getBundle(K_GESTURE)?.let { raw ->
+            val side = raw.getString(G_SIDE, SIDE_RIGHT).takeIf { it in setOf(SIDE_RIGHT, SIDE_LEFT, SIDE_BOTH) } ?: return null
+            val tap = raw.getString(G_TAP_ACTION, ACTION_TOGGLE).takeIf { it in setOf(ACTION_NONE, ACTION_OPEN, ACTION_TOGGLE) } ?: return null
+            val inward = raw.getString(G_INWARD_ACTION, ACTION_OPEN).takeIf { it in setOf(ACTION_NONE, ACTION_OPEN, ACTION_TOGGLE) } ?: return null
+            val outward = raw.getString(G_OUTWARD_ACTION, ACTION_DISMISS).takeIf { it in setOf(ACTION_NONE, ACTION_DISMISS, ACTION_TOGGLE) } ?: return null
+            Bundle().apply {
+                putBoolean(G_ENABLED, raw.getBoolean(G_ENABLED, true))
+                putString(G_SIDE, side)
+                putInt(G_SWIPE_DISTANCE, raw.getInt(G_SWIPE_DISTANCE, 44).coerceIn(24, 120))
+                putInt(G_MAX_DURATION, raw.getInt(G_MAX_DURATION, 900).coerceIn(250, 1500))
+                putFloat(G_ANGLE_RATIO, raw.getFloat(G_ANGLE_RATIO, 1.25f).coerceIn(1f, 2.5f))
+                putInt(G_EDGE_INSET, raw.getInt(G_EDGE_INSET, 32).coerceIn(8, 64))
+                putInt(G_HANDLE_SIZE, raw.getInt(G_HANDLE_SIZE, 48).coerceIn(40, 72))
+                putString(G_TAP_ACTION, tap)
+                putString(G_INWARD_ACTION, inward)
+                putString(G_OUTWARD_ACTION, outward)
+                putBoolean(G_HAPTICS, raw.getBoolean(G_HAPTICS, false))
+            }
+        }
         return Bundle().apply {
             putInt(K_VERSION, PAYLOAD_VERSION)
             putBoolean(K_ENABLED, enabled)
             putParcelableArrayList(K_ENTRIES, normalized)
+            putBundle(K_GESTURE, gesture)
         }
     }
 }
