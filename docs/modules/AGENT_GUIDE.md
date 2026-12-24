@@ -57,7 +57,7 @@ Then rename the example:
 3. Tap its shortcuts and check its card and tile.
 
 During development the SDK only talks to the official, release-signed Dynamic Island. To test with a debug build of the island, add
-`<meta-data android:name="com.ajit.dynamicisland.module.TRUST_ANY_HOST" android:value="true"/>` to the module service and **remove it before release** (the review checks).
+the module service metadata `com.ajit.dynamicisland.module.HOST_PACKAGE` to the debug host application ID and sign the debug host and module with the same debug certificate. Omit the override in release builds so production package and certificate verification remains enforced.
 
 ## 4. Sign it with the developer's own key
 
