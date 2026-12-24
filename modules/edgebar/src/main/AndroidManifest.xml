@@ -30,7 +30,7 @@
                 android:value=".MainActivity" />
             <meta-data
                 android:name="com.ajit.dynamicisland.module.DEVELOPER"
-                android:value="Ajit Kumar Pal" />
+                android:value="Alex sefer" />
         </service>
 
         <!-- Opened from the approved module card in Dynamic Island's Modules tab. No launcher intent. -->
