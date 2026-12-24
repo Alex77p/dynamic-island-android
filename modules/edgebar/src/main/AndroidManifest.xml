@@ -33,11 +33,11 @@
                 android:value="Ajit Kumar Pal" />
         </service>
 
-        <!-- Opened from the approved module card in Dynamic Island's Modules tab. No launcher intent. -->
+        <!-- The matching host build variant grants this signature permission. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:permission="com.ajit.dynamicisland.permission.HOST"
+            android:permission="${hostPermission}"
             android:label="Edge Bar"
             android:excludeFromRecents="false" />
     </application>
