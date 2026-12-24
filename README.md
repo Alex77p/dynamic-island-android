@@ -2,14 +2,13 @@
 
 # Dynamic Island for Android
 
-**An open-source, privacy-first Dynamic Island for any Android 12+ phone with a punch-hole or notch.**
+**An independently maintained, privacy-first Dynamic Island mod for Android 12+ phones.**
 Music, calls, timers, message previews with quick reply, live scores, deliveries, payments, charging and more.
 At rest it shrinks into your camera hole and disappears.
 
-[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/ajitpal/badge.svg)](https://hub.xerj.org/contributors/ajitpal)
 
-[**Website**](https://ajitpal.github.io/dynamic-island-android/) ·
-[**Download APK**](https://github.com/ajitpal/dynamic-island-android/releases/latest) ·
+[**Project**](https://github.com/Alex77p/dynamic-island-android) ·
+[**Download APK**](https://github.com/Alex77p/dynamic-island-android/releases/latest) ·
 [Install guide](docs/INSTALL.md) ·
 [Features](docs/FEATURES.md) ·
 [How it works](docs/ARCHITECTURE.md) ·
@@ -23,6 +22,10 @@ At rest it shrinks into your camera hole and disappears.
 <img src="docs/screenshots/01-resting.webp" width="19%" alt="Invisible at rest"/> <img src="docs/screenshots/02-music.webp" width="19%" alt="Now playing"/> <img src="docs/screenshots/04-message-preview.webp" width="19%" alt="Message preview"/> <img src="docs/screenshots/06-call.webp" width="19%" alt="Incoming call"/> <img src="docs/screenshots/09-live-updates.webp" width="19%" alt="Live updates"/>
 
 <sub>The island (illustrations).</sub>
+
+**Independent project · Maintainer:** Alex sefer · **GitHub:** [@Alex77p](https://github.com/Alex77p) · **Instagram:** [@v_ayush.000_exe](https://www.instagram.com/v_ayush.000_exe/)
+
+*This is an independently maintained mod, not an official upstream release. Required upstream MIT notices remain in [LICENSE](LICENSE).*
 
 <img src="docs/screenshots/app/app-01-island.png" width="19%" alt="Island tab"/> <img src="docs/screenshots/app/app-02-modules.png" width="19%" alt="Modules tab with shortcuts"/> <img src="docs/screenshots/app/app-03-settings.png" width="19%" alt="Settings tab"/> <img src="docs/screenshots/app/app-06-welcome.png" width="19%" alt="Welcome"/> <img src="docs/screenshots/app/app-10-modules-dark.png" width="19%" alt="Modules tab, dark"/>
 
@@ -111,7 +114,7 @@ Optional add-on apps, each with its own permissions. Modules from this repo swit
 
 ## Install (2 minutes)
 
-1. Download the latest **APK** (and any modules you want) from [Releases](https://github.com/ajitpal/dynamic-island-android/releases/latest) and open it. If Play Protect warns about an unknown developer, tap *More details → Install anyway*.
+1. Download the latest **APK** (and any modules you want) from [Releases](https://github.com/Alex77p/dynamic-island-android/releases/latest) and open it. If Play Protect warns about an unknown developer, tap *More details → Install anyway*.
 2. **Android 13+:** Android blocks notification and accessibility access for apps installed from a file. Try the toggle once, then go to *App info → ⋮ → Allow restricted settings*.
 3. In the app, turn on **Notification access** and the **Accessibility service**.
 4. Follow **"Keep it running"** for your phone brand (the app detects it).
@@ -138,7 +141,7 @@ See [PRIVACY.md](PRIVACY.md).
 ## Build from source
 
 ```bash
-git clone https://github.com/ajitpal/dynamic-island-android.git
+git clone https://github.com/Alex77p/dynamic-island-android.git
 cd dynamic-island-android
 ./gradlew assembleDebug            # → app/, modules/automation/, modules/calendar/ … build/outputs/apk/debug/
 ```
