@@ -150,7 +150,7 @@ class ScreenshotTest {
     @Test fun islandStates() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val themed = android.view.ContextThemeWrapper(ctx, com.ajit.dynamicisland.R.style.Theme_Island_Overlay)
-        val binder = ContentBinder(themed, FakeHost(Themes.byId("black")))
+        val binder = ContentBinder(themed, FakeHost(Themes.byId("black")), Prefs(ctx))
         fun render(a: IslandActivity, name: String) {
             val frame = FrameLayout(themed).apply { setBackgroundColor(0xFF1B2A4A.toInt()); setPadding(24, 24, 24, 24) }
             val card = binder.buildExpanded(a, 24, null).apply { background = com.ajit.dynamicisland.ui.rounded(Color.BLACK, 64f) }
@@ -173,7 +173,7 @@ class ScreenshotTest {
     @Test fun threeAtOnce() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val themed = android.view.ContextThemeWrapper(ctx, com.ajit.dynamicisland.R.style.Theme_Island_Overlay)
-        val binder = ContentBinder(themed, FakeHost(Themes.byId("black")))
+        val binder = ContentBinder(themed, FakeHost(Themes.byId("black")), Prefs(ctx))
         Demo.threeAtOnce(ctx)
         settle()
         // A fixed time instead of a live timer, so the picture is the same on every run.
@@ -216,7 +216,7 @@ class ScreenshotTest {
     @Test fun infoPill() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val themed = android.view.ContextThemeWrapper(ctx, com.ajit.dynamicisland.R.style.Theme_Island_Overlay)
-        val binder = ContentBinder(themed, FakeHost(Themes.byId("black")))
+        val binder = ContentBinder(themed, FakeHost(Themes.byId("black")), Prefs(ctx))
         val col = LinearLayout(themed).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1B2A4A.toInt()); setPadding(24, 30, 24, 30) }
         val h = 88
         fun pill(now: com.ajit.dynamicisland.core.IdleInfo.Now, l: com.ajit.dynamicisland.core.IdleInfo.Item, r: com.ajit.dynamicisland.core.IdleInfo.Item) {

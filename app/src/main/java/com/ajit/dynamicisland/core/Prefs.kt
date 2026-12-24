@@ -76,6 +76,19 @@ class Prefs(context: Context) {
     val edgeCustomColor get() = sp.getInt(EDGE_CUSTOM_COLOR, 0xFF0A84FF.toInt())
     val edgeDuration get() = sp.getInt(EDGE_DURATION, 4).coerceIn(1, 10)
     val blurMediaArt get() = b(BLUR_MEDIA_ART, false)
+    val fullCoverAlbumArt get() = b(FULL_COVER_ALBUM_ART, false)
+    val mediaBlurEqualizer get() = b(MEDIA_BLUR_EQUALIZER, false)
+    val mediaWaveAnimation get() = b(MEDIA_WAVE_ANIMATION, true)
+    val spinningAlbumArt get() = b(SPINNING_ALBUM_ART, false)
+    val wavyProgressBar get() = b(WAVY_PROGRESS_BAR, true)
+    val showMediaLyrics get() = b(SHOW_MEDIA_LYRICS, true)
+    val onlineLyrics get() = b(ONLINE_LYRICS, false)
+    val mediaControlAlignment get() = sp.getString(MEDIA_CONTROL_ALIGNMENT, "CENTER") ?: "CENTER"
+    val mediaLayersOrder get() = (sp.getString(MEDIA_LAYERS_ORDER, "COVER_AND_TITLE,SLIDER,CONTROLS,LYRICS") ?: "COVER_AND_TITLE,SLIDER,CONTROLS,LYRICS")
+        .split(',').filter { it in setOf("COVER_AND_TITLE", "SLIDER", "CONTROLS", "LYRICS") }.distinct()
+        .let { order -> order + listOf("COVER_AND_TITLE", "SLIDER", "CONTROLS", "LYRICS").filterNot { it in order } }
+    val mediaControlsScale get() = sp.getInt(MEDIA_CONTROLS_SCALE, 100).coerceIn(70, 130) / 100f
+    val mediaLyricsScale get() = sp.getInt(MEDIA_LYRICS_SCALE, 100).coerceIn(70, 150) / 100f
     val springStiffness get() = sp.getInt(SPRING_STIFFNESS, 500).coerceIn(200, 1200)
     val springDampingRatio get() = sp.getInt(SPRING_DAMPING, 72).coerceIn(40, 120) / 100f
 
@@ -89,7 +102,11 @@ class Prefs(context: Context) {
     fun resetLook() = sp.edit().remove(WIDTH_SCALE).remove(HEIGHT_SCALE).remove(ROUNDNESS)
         .remove(ISLAND_COLOR).remove(THEME).remove(HOLE_ADJUST).remove(ANIM_SPEED).remove(OPACITY).remove(OUTLINE).remove(OFFSET_X).remove(OFFSET_Y)
         .remove(EDGE_LIGHTING).remove(EDGE_COLOR_MODE).remove(EDGE_CUSTOM_COLOR).remove(EDGE_DURATION)
-        .remove(BLUR_MEDIA_ART).remove(SPRING_STIFFNESS).remove(SPRING_DAMPING).apply()
+        .remove(BLUR_MEDIA_ART).remove(FULL_COVER_ALBUM_ART).remove(MEDIA_BLUR_EQUALIZER)
+        .remove(MEDIA_WAVE_ANIMATION).remove(SPINNING_ALBUM_ART).remove(WAVY_PROGRESS_BAR)
+        .remove(SHOW_MEDIA_LYRICS).remove(ONLINE_LYRICS).remove(MEDIA_CONTROL_ALIGNMENT)
+        .remove(MEDIA_LAYERS_ORDER).remove(MEDIA_CONTROLS_SCALE).remove(MEDIA_LYRICS_SCALE)
+        .remove(SPRING_STIFFNESS).remove(SPRING_DAMPING).apply()
     val peekSeconds get() = sp.getInt(PEEK_SECONDS, 5)
 
     // Island tools
@@ -187,6 +204,17 @@ class Prefs(context: Context) {
         const val EDGE_CUSTOM_COLOR = "edge_custom_color"
         const val EDGE_DURATION = "edge_duration"
         const val BLUR_MEDIA_ART = "blur_media_art"
+        const val FULL_COVER_ALBUM_ART = "full_cover_album_art"
+        const val MEDIA_BLUR_EQUALIZER = "media_blur_equalizer"
+        const val MEDIA_WAVE_ANIMATION = "media_wave_animation"
+        const val SPINNING_ALBUM_ART = "spinning_album_art"
+        const val WAVY_PROGRESS_BAR = "wavy_progress_bar"
+        const val SHOW_MEDIA_LYRICS = "show_media_lyrics"
+        const val ONLINE_LYRICS = "online_lyrics"
+        const val MEDIA_CONTROL_ALIGNMENT = "media_control_alignment"
+        const val MEDIA_LAYERS_ORDER = "media_layers_order"
+        const val MEDIA_CONTROLS_SCALE = "media_controls_scale"
+        const val MEDIA_LYRICS_SCALE = "media_lyrics_scale"
         const val SPRING_STIFFNESS = "spring_stiffness"
         const val SPRING_DAMPING = "spring_damping"
         const val SEEN_APPS = "seen_apps"

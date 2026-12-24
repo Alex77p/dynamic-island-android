@@ -3,6 +3,8 @@ package com.ajit.dynamicisland.ui
 import android.content.Context
 import android.graphics.Color
 import android.graphics.RenderEffect
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.media.session.PlaybackState
@@ -29,7 +31,7 @@ import com.ajit.dynamicisland.core.chronoText
 import com.ajit.dynamicisland.core.formatClock
 
 /** Builds the compact (pill) and expanded (card) content for an activity. */
-class ContentBinder(private val ctx: Context, private val host: Host) {
+class ContentBinder(private val ctx: Context, private val host: Host, private val prefs: com.ajit.dynamicisland.core.Prefs) {
 
     interface Host {
         val palette: Palette
@@ -76,7 +78,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         left.addView(leading(a, size), FrameLayout.LayoutParams(size, size, Gravity.START or Gravity.CENTER_VERTICAL))
 
         val trailing: View = when {
-            a.kind == Kind.MEDIA -> EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying }
+            a.kind == Kind.MEDIA -> EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying && prefs.mediaWaveAnimation }
                 .also { right.addView(it, FrameLayout.LayoutParams((size * 0.85f).toInt(), (size * 0.7f).toInt(), Gravity.END or Gravity.CENTER_VERTICAL)) }
             a.kind == Kind.PROGRESS -> {
                 val ring = ProgressRing(ctx).apply { color = a.accent; progress = a.progress; indeterminate = a.indeterminate || a.progress < 0 }
@@ -112,6 +114,18 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 iv.setImageBitmap(a.image)
                 iv.scaleType = ImageView.ScaleType.CENTER_CROP
                 iv.clipRound(if (a.kind == Kind.MEDIA) dp(7).toFloat() else -1f)
+                if (a.kind == Kind.MEDIA && prefs.spinningAlbumArt && a.isPlaying) {
+                    val spin = ValueAnimator.ofFloat(0f, 360f).apply {
+                        duration = 12000L
+                        repeatCount = ValueAnimator.INFINITE
+                        interpolator = LinearInterpolator()
+                        addUpdateListener { iv.rotation = it.animatedValue as Float }
+                    }
+                    iv.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) { spin.start() }
+                        override fun onViewDetachedFromWindow(v: View) { spin.cancel(); v.rotation = 0f }
+                    })
+                }
             }
             a.icon != null && a.tintIcon -> {
                 iv.setImageDrawable(a.icon.copy())
@@ -153,7 +167,7 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
 
         when {
             a.kind == Kind.MEDIA -> header.addView(
-                EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying },
+                EqualizerView(ctx).apply { color = a.accent; playing = a.isPlaying && prefs.mediaWaveAnimation },
                 LinearLayout.LayoutParams(dp(22), dp(18))
             )
             a.chronoBase > 0 -> {
@@ -166,12 +180,14 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
                 ImageView(ctx).apply { setImageDrawable(a.icon.copy()) }, LinearLayout.LayoutParams(dp(20), dp(20))
             )
         }
-        col.addView(header)
-
-        // Media controls
+        // Media gets a single artwork-backed composition so its title/artwork, timeline,
+        // controls and lyrics can all be reordered together. Other activity headers stay unchanged.
         if (a.kind == Kind.MEDIA && a.media != null) {
-            col.addView(mediaSection(a), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        } else if (a.progress >= 0) {
+            col.addView(mediaSection(a, header), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        } else {
+            col.addView(header)
+        }
+        if (a.kind != Kind.MEDIA && a.progress >= 0) {
             col.addView(LineProgress(ctx).apply { color = a.accent; progress = a.progress },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(12) })
         }
@@ -202,41 +218,40 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         return col
     }
 
-    private fun mediaSection(a: IslandActivity): View {
+    private fun mediaSection(a: IslandActivity, coverAndTitle: View): View {
         val c = a.media!!
-        val blurred = host.blurMediaArt && a.image != null
-        val mediaFg = if (blurred) Color.WHITE else pal.fg
-        val mediaSecondary = if (blurred) 0xFFDADADA.toInt() else pal.fg3
+        val hasArt = a.image != null && !host.hideContent(a)
+        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt)
+        val mediaFg = if (artBackground) Color.WHITE else pal.fg
+        val mediaSecondary = if (artBackground) 0xFFDADADA.toInt() else pal.fg3
+        val alignment = when (prefs.mediaControlAlignment) {
+            "START" -> Gravity.START
+            "END" -> Gravity.END
+            else -> Gravity.CENTER
+        }
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = alignment
             setPadding(dp(12), dp(10), dp(12), dp(8))
         }
-        val bar = LineProgress(ctx).apply { color = mediaFg }
-        box.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)))
+        val progress = if (prefs.wavyProgressBar) WavyMediaProgress(ctx) else LineProgress(ctx)
+        if (progress is WavyMediaProgress) progress.color = mediaFg else (progress as LineProgress).color = mediaFg
         val times = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val elapsed = label("0:00", mediaSecondary, 11f)
         val remain = label("", mediaSecondary, 11f)
         times.addView(elapsed, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         times.addView(remain)
-        box.addView(times, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
-
-        val tick = {
-            val st = c.playbackState
-            val dur = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-            if (st != null && dur > 0) {
-                var pos = st.position
-                if (st.state == PlaybackState.STATE_PLAYING) {
-                    pos += ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
-                }
-                pos = pos.coerceIn(0, dur)
-                bar.progress = pos.toFloat() / dur
-                elapsed.text = formatClock(pos)
-                remain.text = "-" + formatClock(dur - pos)
-            }
+        val sliderLayer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(progress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)))
+            addView(times, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         }
-        tick(); host.addTicker(tick)
-
-        val controls = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val controls = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = alignment
+            scaleX = prefs.mediaControlsScale
+            scaleY = prefs.mediaControlsScale
+        }
         fun btn(res: Int, cmd: MediaCmd, sz: Int) = ImageView(ctx).apply {
             setImageResource(res); setColorFilter(mediaFg)
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -247,24 +262,98 @@ class ContentBinder(private val ctx: Context, private val host: Host) {
         btn(R.drawable.ic_prev, MediaCmd.PREV, dp(44))
         btn(if (a.isPlaying) R.drawable.ic_pause else R.drawable.ic_play, MediaCmd.TOGGLE, dp(52))
         btn(R.drawable.ic_next, MediaCmd.NEXT, dp(44))
-        box.addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
-
+        val lyric = TextView(ctx).apply {
+            setTextColor(mediaFg); textSize = 13f * prefs.mediaLyricsScale
+            gravity = Gravity.CENTER; maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END; includeFontPadding = false
+            visibility = if (!host.hideContent(a) && prefs.showMediaLyrics && a.lyrics.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+        val tick = {
+            val state = c.playbackState
+            val duration = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+            if (state != null && duration > 0) {
+                var position = state.position
+                if (state.state == PlaybackState.STATE_PLAYING) {
+                    position += ((SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) * state.playbackSpeed).toLong()
+                }
+                position = position.coerceIn(0, duration)
+                val fraction = position.toFloat() / duration
+                if (progress is WavyMediaProgress) progress.progress = fraction else (progress as LineProgress).progress = fraction
+                elapsed.text = formatClock(position); remain.text = "-" + formatClock(duration - position)
+                if (lyric.visibility == View.VISIBLE) lyric.text =
+                    com.ajit.dynamicisland.core.LyricsManager.currentLine(a.lyrics, position)?.text.orEmpty()
+            }
+        }
+        tick(); host.addTicker(tick)
+        progress.contentDescription = "Seek through media"
+        progress.isClickable = true
+        progress.setOnTouchListener { view, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && view.width > 0) {
+                val duration = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+                if (duration > 0L) {
+                    val fraction = (event.x / view.width.toFloat()).coerceIn(0f, 1f)
+                    runCatching { c.transportControls.seekTo((duration * fraction).toLong()) }
+                }
+                true
+            } else event.actionMasked == android.view.MotionEvent.ACTION_DOWN || event.actionMasked == android.view.MotionEvent.ACTION_MOVE
+        }
+        val layers = mapOf("COVER_AND_TITLE" to coverAndTitle, "SLIDER" to sliderLayer, "CONTROLS" to controls, "LYRICS" to lyric)
+        prefs.mediaLayersOrder.forEach { key ->
+            val view = layers[key] ?: return@forEach
+            if (key == "LYRICS" && (!prefs.showMediaLyrics || a.lyrics.isEmpty())) return@forEach
+            box.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (key != "SLIDER") topMargin = dp(8)
+            })
+        }
         return FrameLayout(ctx).apply {
             val radius = dp(16).toFloat()
-            background = rounded(if (blurred) 0xFF171717.toInt() else Color.TRANSPARENT, radius)
+            background = rounded(if (artBackground) 0xFF171717.toInt() else Color.TRANSPARENT, radius)
             clipToOutline = true
-            if (blurred) {
+            if (artBackground) {
                 addView(ImageView(ctx).apply {
-                    setImageBitmap(a.image)
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
-                    contentDescription = null
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    setImageBitmap(a.image); scaleType = ImageView.ScaleType.CENTER_CROP
+                    if (host.blurMediaArt) setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
+                    if (prefs.mediaBlurEqualizer && a.isPlaying) {
+                        val pulse = ValueAnimator.ofFloat(1f, 1.06f).apply {
+                            duration = 1150L; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
+                            addUpdateListener { scaleX = it.animatedValue as Float; scaleY = it.animatedValue as Float }
+                        }
+                        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                            override fun onViewAttachedToWindow(v: View) { pulse.start() }
+                            override fun onViewDetachedFromWindow(v: View) { pulse.cancel() }
+                        })
+                    }
+                    contentDescription = null; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(View(ctx).apply { setBackgroundColor(0xB8000000.toInt()) },
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             }
             addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    private inner class WavyMediaProgress(context: Context) : View(context) {
+        var color: Int = Color.WHITE
+        var progress: Float = 0f
+            set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = dp(2).toFloat()
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val centerY = height / 2f
+            paint.color = 0x66FFFFFF; canvas.drawLine(0f, centerY, w, centerY, paint)
+            paint.color = color
+            val end = w * progress
+            val path = android.graphics.Path().apply { moveTo(0f, centerY) }
+            var x = 0f
+            while (x <= end) {
+                val y = centerY + kotlin.math.sin(x / w.coerceAtLeast(1f) * Math.PI * 8).toFloat() * dp(1)
+                path.lineTo(x, y); x += dp(2).toFloat()
+            }
+            canvas.drawPath(path, paint)
         }
     }
 
