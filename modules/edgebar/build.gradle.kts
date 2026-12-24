@@ -19,6 +19,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        manifestPlaceholders["hostPackage"] = "com.ajit.dynamicisland"
+        manifestPlaceholders["hostPermission"] = "com.ajit.dynamicisland.permission.HOST"
     }
     signingConfigs {
         create("release") {
@@ -31,6 +33,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            manifestPlaceholders["hostPackage"] = "com.ajit.dynamicisland.debug"
+            manifestPlaceholders["hostPermission"] = "com.ajit.dynamicisland.debug.permission.HOST"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
