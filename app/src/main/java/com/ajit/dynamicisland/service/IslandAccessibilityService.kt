@@ -91,6 +91,7 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         running = true
+        instance = this
         prefs = Prefs(this)
         updateKeyFiltering()
         try {
@@ -141,6 +142,7 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private fun cleanup() {
         running = false
+        if (instance === this) instance = null
         try { prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener) } catch (_: Exception) {}
         scope?.cancel(); scope = null
         com.ajit.dynamicisland.core.modules.ModuleRegistry.stop()
@@ -155,5 +157,18 @@ class IslandAccessibilityService : AccessibilityService() {
 
         @Volatile var running = false
             private set
+
+        @Volatile private var instance: IslandAccessibilityService? = null
+
+        /** Debug-build-only preview entry point; no exported broadcast or production UI route. */
+        fun showEdgeBarDebugPreview(): Boolean = instance?.edgeBarRenderer?.showDebugPreview() ?: false
+
+        /** Restore the real module contributions after a visual preview. */
+        fun restoreEdgeBarEntries(): Boolean {
+            val service = instance ?: return false
+            val renderer = service.edgeBarRenderer ?: return false
+            renderer.submit(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value)
+            return true
+        }
     }
 }
