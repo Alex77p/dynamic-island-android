@@ -1,10 +1,7 @@
 package com.ajit.dynamicisland.module.edgebar
 
 import android.content.Intent
-import android.content.pm.ResolveInfo
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -114,7 +111,7 @@ class MainActivity : AppCompatActivity() {
             .setMultiChoiceItems(labels, checked) { d, which, isChecked ->
                 val pkg = appItems[which].packageName
                 if (isChecked && selected.size >= EdgeBarContract.MAX_ENTRIES) {
-                    (d as? android.app.AlertDialog)?.listView?.setItemChecked(which, false)
+                    (d as? androidx.appcompat.app.AlertDialog)?.listView?.setItemChecked(which, false)
                     Toast.makeText(this, "Edge Bar supports up to 12 apps.", Toast.LENGTH_SHORT).show()
                 } else if (isChecked) selected += pkg else selected -= pkg
             }
@@ -150,7 +147,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private data class AppItem(val packageName: String, val label: String, val info: ResolveInfo)
+    private data class AppItem(val packageName: String, val label: String)
 
     private fun discoverLaunchableApps(): List<AppItem> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -161,10 +158,18 @@ class MainActivity : AppCompatActivity() {
                 val pkg = ai.packageName
                 if (pkg == packageName || pkg == "com.ajit.dynamicisland") return@mapNotNull null
                 val label = runCatching { ri.loadLabel(packageManager).toString() }.getOrDefault(pkg)
-                AppItem(pkg, label, ri)
+                AppItem(pkg, label)
             }
             .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }
+    }
+
+    private fun modeLabel(mode: String): String = when (mode) {
+        EdgeBarContract.MODE_WINDOWED -> "Windowed"
+        EdgeBarContract.MODE_WIDE -> "Wide"
+        EdgeBarContract.MODE_SPLIT_SCREEN -> "Split-screen"
+        EdgeBarContract.MODE_LAST_USED -> "Last Used"
+        else -> "Standard"
     }
 
     private fun section(title: String): LinearLayout {
