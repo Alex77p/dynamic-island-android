@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -124,8 +125,12 @@ class EdgeBarRenderer(context: Context) {
         panelWidth = (screenWidth - horizontalMargin * 2).coerceAtLeast(dp(1))
             .coerceAtMost(minOf(dp(304), (screenWidth * 0.84f).roundToInt()))
         val maxPanelHeight = (screenHeight * 0.76f).roundToInt().coerceAtLeast(dp(1))
+        // Keep the scroll viewport valid on unusually short displays and compact
+        // window bounds. The fixed header may consume most of the available height,
+        // but the layout must never receive a negative dimension.
+        val scrollViewportHeight = (maxPanelHeight - dp(110)).coerceAtLeast(dp(1))
         scroll.layoutParams = (scroll.layoutParams as LinearLayout.LayoutParams).apply {
-            height = maxPanelHeight - dp(105)
+            height = scrollViewportHeight
         }
         (panel.layoutParams as FrameLayout.LayoutParams).width = panelWidth
         panel.requestLayout()
@@ -136,8 +141,9 @@ class EdgeBarRenderer(context: Context) {
             wm.addView(root, params)
             attached = true
             root.translationX = panelWidth + dp(24).toFloat()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             attached = false
+            Log.w(TAG, "Unable to attach Edge Bar accessibility overlay", error)
         }
     }
 
@@ -216,6 +222,10 @@ class EdgeBarRenderer(context: Context) {
                     app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
                 ) == 0f
             }.getOrDefault(false)
+
+    private companion object {
+        const val TAG = "EdgeBarRenderer"
+    }
 
     private fun rebuildRows() {
         rows.removeAllViews()
