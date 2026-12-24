@@ -93,7 +93,7 @@ class IslandOverlay(
     private val ctx: Context = ContextThemeWrapper(base, R.style.Theme_Island_Overlay)
     private val wm = base.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private val binder = ContentBinder(ctx, this)
+    private val binder = ContentBinder(ctx, this, prefs)
     private fun dp(v: Int) = ctx.dp(v)
     private fun dp(v: Float) = ctx.dp(v)
 
