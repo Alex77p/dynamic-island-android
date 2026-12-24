@@ -98,12 +98,8 @@ class MainActivity : AppCompatActivity() {
             text = "Grant optional system settings access"
             setOnClickListener { requestWriteSettingsAccess() }
         })
-        addToggle(parent, "Reduce brightness while discharging below threshold", BatteryPrefs.brightnessReductionEnabled(this)) {
-            if (it && !Settings.System.canWrite(this)) {
-                requestWriteSettingsAccess()
-            } else {
-                BatteryPrefs.setBrightnessReductionEnabled(this, it)
-            }
+        addToggle(parent, "Reduce brightness while discharging below threshold", BatteryPrefs.brightnessReductionEnabled(this), requiresWriteSettings = true) {
+            BatteryPrefs.setBrightnessReductionEnabled(this, it)
         }
         addSlider(parent, "Brightness reduction threshold", 5, 50, BatteryPrefs.brightnessThreshold(this), "%") {
             BatteryPrefs.setBrightnessThreshold(this, it)
@@ -113,12 +109,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         section(parent, "Screen timeout")
-        addToggle(parent, "Use 15-second screen timeout", BatteryPrefs.shortTimeoutEnabled(this)) {
-            if (it && !Settings.System.canWrite(this)) {
-                requestWriteSettingsAccess()
-            } else {
-                BatteryPrefs.setShortTimeoutEnabled(this, it)
-            }
+        addToggle(parent, "Use 15-second screen timeout", BatteryPrefs.shortTimeoutEnabled(this), requiresWriteSettings = true) {
+            BatteryPrefs.setShortTimeoutEnabled(this, it)
         }
         parent.addView(label(
             "Brightness and timeout controls need optional Android 'Modify system settings' access. Original brightness and timeout values are saved and restored when the feature is switched off or the module disconnects.",
@@ -147,13 +139,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun addToggle(parent: LinearLayout, title: String, initial: Boolean, changed: (Boolean) -> Unit) {
+    private fun addToggle(
+        parent: LinearLayout,
+        title: String,
+        initial: Boolean,
+        requiresWriteSettings: Boolean = false,
+        changed: (Boolean) -> Unit
+    ) {
         val toggle = Switch(this).apply {
             text = title
             textSize = 14f
             setTextColor(0xFFF4F6FA.toInt())
             isChecked = initial
-            setOnCheckedChangeListener { _, checked -> changed(checked) }
+            setOnCheckedChangeListener { button, checked ->
+                if (checked && requiresWriteSettings && !Settings.System.canWrite(this@MainActivity)) {
+                    requestWriteSettingsAccess()
+                    button.isChecked = false
+                } else {
+                    changed(checked)
+                }
+            }
         }
         parent.addView(toggle, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(8)
