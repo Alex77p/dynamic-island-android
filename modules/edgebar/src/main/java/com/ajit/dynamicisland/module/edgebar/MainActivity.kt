@@ -21,7 +21,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var enabledSwitch: SwitchCompat
     private lateinit var appsSummary: TextView
     private lateinit var modeSummary: TextView
-    private val appItems by lazy { discoverLaunchableApps() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             "Privacy & compatibility", 17f, 0xFFF4F6FA.toInt(), true
         ).apply { setPadding(dp(2), dp(22), 0, dp(8)) })
         content.addView(text(
-            "Edge Bar does not request overlay, accessibility, notification, or all-apps permissions. The Dynamic Island host owns rendering and gestures. Windowed and Wide request Android freeform bounds; Split-screen requests an adjacent task. Android and the target app can reject or ignore these requests. Non-resizable apps may still open full-screen unless the OS allows forced resizing. Last Used is not implemented yet.",
+            "Edge Bar does not request overlay, accessibility, notification, or broad package permissions. The Dynamic Island host owns rendering and the gesture surface. Windowed and Wide request Android freeform bounds; Split-screen is a half-width freeform tile, not Android's native split-screen. Android and the target app can reject or ignore these requests. Non-resizable apps may still open full-screen unless the OS allows forced resizing. Last Used reuses the last effective launch mode for each app.",
             13f, 0xFF9EA8B8.toInt(), false
         ))
         updateSummaries()
@@ -136,6 +135,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun chooseApps() {
+        val appItems = discoverLaunchableApps()
         if (appItems.isEmpty()) {
             Toast.makeText(this, "No launchable apps were found.", Toast.LENGTH_LONG).show()
             return
@@ -223,8 +223,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun configurePerAppModes() {
-        val apps = appItems
-        if (apps.isEmpty()) return
+        val apps = discoverLaunchableApps()
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "No launchable apps were found.", Toast.LENGTH_LONG).show()
+            return
+        }
         MaterialAlertDialogBuilder(this).setTitle("Choose an app")
             .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
                 val selected = apps[index]
