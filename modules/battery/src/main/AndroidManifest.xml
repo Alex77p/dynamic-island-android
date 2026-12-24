@@ -13,7 +13,7 @@
                 <action android:name="com.ajit.dynamicisland.action.MODULE" />
             </intent-filter>
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
-                android:value="Battery status, charging telemetry, temperature, voltage, current and capacity details." />
+                android:value="Battery status and charging telemetry, battery condition and capacity, charge alerts, low-battery Battery Saver reminders, optional brightness reduction and reversible screen timeout." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY"
                 android:value=".MainActivity" />
             <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER"
