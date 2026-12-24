@@ -39,6 +39,7 @@ object EdgeBarContract {
     const val G_PILL_STYLE = "pillStyle"
     const val G_SHOW_PILL = "showPill"
     const val G_Y_FRACTION = "handleYFraction"
+    const val G_X_OFFSET_DP = "handleHorizontalOffsetDp"
 
     const val SIDE_RIGHT = "right"
     const val SIDE_LEFT = "left"
@@ -113,6 +114,7 @@ object EdgeBarContract {
                 putString(G_PILL_STYLE, pillStyle.takeIf { it in setOf("rounded", "arc", "glow", "minimal", "capsule") } ?: "rounded")
                 putBoolean(G_SHOW_PILL, raw.getBoolean(G_SHOW_PILL, true))
                 putFloat(G_Y_FRACTION, raw.getFloat(G_Y_FRACTION, 0.5f).coerceIn(0.05f, 0.95f))
+                putInt(G_X_OFFSET_DP, raw.getInt(G_X_OFFSET_DP, 0).coerceIn(0, 96))
             }
         }
         return Bundle().apply {
