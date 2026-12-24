@@ -228,26 +228,29 @@ class EdgeBarRenderer(context: Context) {
     }
 
     /**
-     * Windowed and Wide use Android's public launch-bounds API. Android honors bounds only
-     * when freeform window management is available and the target activity can participate.
-     * Split-screen uses LAUNCH_ADJACENT and remains conditional on Android's task state.
-     * Hidden ActivityTaskManager APIs are deliberately not reflected into by this app.
+     * All non-standard modes use guarded freeform windowing, matching the behavior used by
+     * Smart Dock. "Split Screen" is a side-by-side half-display freeform tile (not Android's
+     * system split-screen task organizer), which works on OEM builds that expose freeform
+     * through the hidden ActivityOptions method.
      */
     private fun launch(entry: EdgeBarEntry) {
         val intent = try { app.packageManager.getLaunchIntentForPackage(entry.packageName) }
             catch (_: Exception) { null }
         if (intent == null) { hide(); return }
         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            when (entry.launchMode) {
-                EdgeBarContract.MODE_WINDOWED, EdgeBarContract.MODE_WIDE -> {
-                    launchFreeform(intent, launchBounds(entry.launchMode))
-                }
-                EdgeBarContract.MODE_SPLIT_SCREEN -> {
-                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        val history = app.getSharedPreferences("edge_bar_launch_history", Context.MODE_PRIVATE)
+        val requestedMode = entry.launchMode
+        val mode = if (requestedMode == EdgeBarContract.MODE_LAST_USED) {
+            history.getString(entry.packageName, EdgeBarContract.MODE_STANDARD) ?: EdgeBarContract.MODE_STANDARD
+        } else requestedMode
+        val launchedMode = try {
+            when (mode) {
+                EdgeBarContract.MODE_WINDOWED, EdgeBarContract.MODE_WIDE, EdgeBarContract.MODE_SPLIT_SCREEN ->
+                    if (launchFreeform(intent, launchBounds(mode))) mode else EdgeBarContract.MODE_STANDARD
+                else -> {
                     app.startActivity(intent)
+                    EdgeBarContract.MODE_STANDARD
                 }
-                else -> app.startActivity(intent)
             }
         } catch (error: Exception) {
             Log.w(TAG, "Requested launch mode failed; retrying Standard", error)
@@ -256,46 +259,53 @@ class EdgeBarRenderer(context: Context) {
                 fallback.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { app.startActivity(fallback) }
             }
+            EdgeBarContract.MODE_STANDARD
         }
+        history.edit().putString(entry.packageName, launchedMode).apply()
         hide()
     }
 
     /**
-     * Requests Android's freeform windowing mode using the same compatibility technique used
-     * by Smart Dock. setLaunchWindowingMode is a hidden framework API, so reflection may be
-     * blocked by Android's hidden-API policy on some OS builds. Failure is contained and the
-     * caller retries a normal launch; no hidden-API exemption or privileged permission is used.
+     * Requests Android's freeform windowing mode with a hidden ActivityOptions method.
+     * Reflection may be blocked by Android's hidden-API policy. On rejection, retry Standard
+     * once and report false so Last Used records the actual fallback rather than a false success.
      */
     private fun launchFreeform(
         intent: android.content.Intent,
         bounds: android.graphics.Rect
-    ) {
-        val options = android.app.ActivityOptions.makeBasic()
-            .setLaunchBounds(bounds)
-        try {
+    ): Boolean {
+        val options = android.app.ActivityOptions.makeBasic().setLaunchBounds(bounds)
+        return try {
             val method = android.app.ActivityOptions::class.java.getMethod(
-                "setLaunchWindowingMode",
-                Int::class.javaPrimitiveType
+                "setLaunchWindowingMode", Int::class.javaPrimitiveType
             )
-            // WindowConfiguration.WINDOWING_MODE_FREEFORM is a hidden constant with value 5.
-            method.invoke(options, 5)
+            method.invoke(options, 5) // WINDOWING_MODE_FREEFORM
             app.startActivity(intent, options.toBundle())
+            true
         } catch (error: Exception) {
             Log.w(TAG, "Freeform launch request was rejected; retrying Standard", error)
-            app.startActivity(intent)
+            runCatching { app.startActivity(intent) }.isSuccess
+                .also { if (!it) throw error }
+                .let { false }
         }
     }
 
     private fun launchBounds(mode: String): android.graphics.Rect {
         val bounds = wm.maximumWindowMetrics.bounds
-        val widthFraction = if (mode == EdgeBarContract.MODE_WINDOWED) 0.76f else 0.92f
-        val heightFraction = if (mode == EdgeBarContract.MODE_WINDOWED) 0.72f else 0.88f
+        val (widthFraction, heightFraction) = when (mode) {
+            EdgeBarContract.MODE_WINDOWED -> 0.76f to 0.72f
+            EdgeBarContract.MODE_WIDE -> 0.92f to 0.88f
+            EdgeBarContract.MODE_SPLIT_SCREEN -> 0.48f to 0.96f
+            else -> 0.76f to 0.72f
+        }
         val width = (bounds.width() * widthFraction).toInt().coerceAtMost(bounds.width())
         val height = (bounds.height() * heightFraction).toInt().coerceAtMost(bounds.height())
-        val left = bounds.left + (bounds.width() - width) / 2
+        val left = if (mode == EdgeBarContract.MODE_SPLIT_SCREEN) bounds.left + dp(8)
+            else bounds.left + (bounds.width() - width) / 2
         val top = bounds.top + (bounds.height() - height) / 2
-        return android.graphics.Rect(left, top, left + width, top + height)
+        return android.graphics.Rect(left, top, (left + width).coerceAtMost(bounds.right), top + height)
     }
+
     private fun reducedMotion(): Boolean =
         !android.animation.ValueAnimator.areAnimatorsEnabled() ||
             runCatching {
