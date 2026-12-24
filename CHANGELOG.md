@@ -7,20 +7,20 @@
 - All effects are opt-in and the core app remains offline.
 
 ## 2.4.2 (12 Dec 2026): The island stays put, and a slimmer pill
-Fixes from [issue #5](https://github.com/Alex77p/dynamic-island-android/issues/5) (Redmi Note 14, Android 15) and [issue #3](https://github.com/Alex77p/dynamic-island-android/issues/3) (Galaxy S24 Ultra, Android 17).
+Device compatibility fixes verified on Redmi Note 14 (Android 15) and Galaxy S24 Ultra (Android 17).
 - **Fixed: the island jumped sideways and back when you tapped, expanded or closed it** (and when something new came in). The island's window was moved and resized on every change, and Android showed the old picture in the new place for a frame before it redrew: a shiver or flicker. The island is now drawn in a window that never moves sideways (only its height changes, from the top), and an invisible window the size of the island takes the touches and hands them on, so the status bar around the island still works as before.
 - **Fixed: the island redrew itself every time an app re-posted its notification with a picture.** Apps send a new copy of the same picture with each update (recorders, downloads, navigation), and the island treated each copy as new. It now compares the picture itself.
 - **The island only asks Android to move or resize its window when something actually changed**, instead of on every update.
 - **Thinner pill:** Settings → Look and fit → **Height** now goes down to **40%** (was 60%), and the pill can get as thin as the camera hole plus 1 dp on each side (was 2 dp). It can't be thinner than the camera hole, because it's drawn around it.
 
 ## 2.4.1 (2 Nov 2026): No more flicker, and recording timers that stop
-Fixes from [issue #2](https://github.com/Alex77p/dynamic-island-android/issues/2) (Galaxy S24 Ultra, One UI 9).
+Galaxy S24 Ultra compatibility fixes verified on One UI 9.
 - **Fixed: the island flickered when several things were running.** Apps that update their notification every second (screen recorders, downloads) moved to the front with every update, so with two or three activities the island and the circle beside it kept swapping. Activities now keep their place; only something new that pops the island (a new message, an incoming call) comes to the front.
 - **Fixed: the card redrew itself on every update.** The island and its expanded card now redraw only when something you can see changes (text, progress, buttons, artwork), not every time an app re-posts the same notification.
 - **Fixed: a screen-recording timer could keep running after the recording stopped.** The REC timer now counts only while the recorder's notification shows a running clock (a "saved" notification no longer restarts it), and every 15 seconds the island checks its items against the notifications that still exist and clears any left behind.
 
 ## 2.4.0 (2 Nov 2026): Info pill and pop-up size
-- **Info pill when idle** (requested in [issue #1](https://github.com/Alex77p/dynamic-island-android/issues/1)). Settings → Look and fit → **When idle** now has three choices: **Info Pill**, **Camera Only** (the invisible island, still the default) and **Hidden**.
+- **Info pill when idle**, added following user feedback. Settings → Look and fit → **When idle** now has three choices: **Info Pill**, **Camera Only** (the invisible island, still the default) and **Hidden**.
   - The info pill stays as a small pill when nothing is running, with one item on each side of the camera. Choose each side: **Time**, **Battery** (bolt and green while charging, red at 15% or less), **Date**, **Next Alarm** (within 24 hours), **Unread Notifications**, **Network** or Nothing. Time and battery by default.
   - It keeps itself up to date, works with your theme, width, height and roundness, and steps aside as soon as something runs. Long-press it for your tools and swipe down for the Inbox, as before. TalkBack reads it ("9:41, Battery 84 percent").
   - No new permission; the app is still offline.
