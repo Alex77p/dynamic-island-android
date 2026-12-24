@@ -99,6 +99,7 @@ object EdgeBarPrefs {
             putString(EdgeBarContract.G_PILL_STYLE, appearance.pillStyle)
             putBoolean(EdgeBarContract.G_SHOW_PILL, appearance.showPill)
             putFloat(EdgeBarContract.G_Y_FRACTION, appearance.handleYFraction)
+            putInt(EdgeBarContract.G_X_OFFSET_DP, appearance.handleHorizontalOffset)
         }
     }
 
