@@ -20,7 +20,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Counts down to your next meeting, pops up a few minutes before with a one-tap Join for Google Meet, Zoom, Teams and Webex links, and shows progress while the meeting runs." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".SettingsActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <activity android:name=".SettingsActivity" android:exported="true" android:label="Island Calendar" />
