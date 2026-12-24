@@ -102,12 +102,26 @@ class EdgeBarRenderer(context: Context) {
             setTextColor(0xFF9BA5B5.toInt())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(22)))
-        panel.addView(TextView(app).apply {
-            text = "Quick access"
-            textSize = 21f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34)))
+        panel.addView(LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(app).apply {
+                text = "Quick access"
+                textSize = 21f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            addView(TextView(app).apply {
+                text = "×"
+                textSize = 26f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = "Close Edge Bar"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { hide() }
+            }, LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.MATCH_PARENT))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
         panel.addView(View(app).apply {
             setBackgroundColor(0x28FFFFFF)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
@@ -135,7 +149,7 @@ class EdgeBarRenderer(context: Context) {
         // Keep the scroll viewport valid on unusually short displays and compact
         // window bounds. The fixed header may consume most of the available height,
         // but the layout must never receive a negative dimension.
-        val scrollViewportHeight = (maxPanelHeight - dp(110)).coerceAtLeast(dp(1))
+        val scrollViewportHeight = (maxPanelHeight - dp(124)).coerceAtLeast(dp(1))
         scroll.layoutParams = (scroll.layoutParams as LinearLayout.LayoutParams).apply {
             height = scrollViewportHeight
         }

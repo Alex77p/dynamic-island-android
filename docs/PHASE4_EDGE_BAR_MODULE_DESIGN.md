@@ -61,7 +61,7 @@ The launch-mode selector is a user preference, not a promise that Android or eve
 | **Windowed** | Request a freeform/floating window when the OS, device configuration, and target app permit it. | The request uses guarded reflection and may be blocked by Android hidden-API policy. |
 | **Wide** | Request a wider launch area/bounds while retaining a normal app task. | Treat bounds as a best-effort hint; Android may ignore or resize them, and orientation is not guaranteed. |
 | **Split-screen tile** | Request a half-width freeform tile positioned at the left side of the display. | This is not Android's native split-screen organizer; Android/OEM policy may reject or ignore freeform. |
-| **Last Used** | Reuse the last effective launch mode recorded for that app; if none exists, use Standard. | A rejected freeform request is recorded as Standard, so Last Used reflects the actual fallback path. |
+| **Last Used** | Reuse the last accepted launch-mode request recorded for that app; if none exists, use Standard. | A rejected freeform request is recorded as Standard, so Last Used reflects the actual fallback path. |
 
 Implementation rules:
 
@@ -218,3 +218,8 @@ Physical behavior remains reserved for the final Maturing workstream.
 Phase 4 is ready to leave implementation only after the latest branch head passes Android CI (build, all unit tests, lint, documentation/catalogue validation) and the source audit confirms: no Edge Bar-owned overlay/accessibility/notification permissions; host-only overlay ownership; dedicated-module UID gating; bounded payload validation; deterministic settings persistence; gesture cancellation/cleanup; panel dismissal and reduced-motion handling; app-launch revalidation and Standard fallback; and third-party license notices.
 
 Physical-device checks and production signing/install verification remain in Maturing. This phase does not claim OEM freeform compatibility or physical gesture validation.
+
+
+### Dismissal and accessibility details
+
+The host panel provides a labelled, keyboard/switch-accessible close control. Taps outside the panel are delivered to the foreground app and dismiss the panel; the panel window is limited to its visible height so it does not reserve a full-screen touch region. The handle and app rows expose spoken labels, and the app rows retain a 62 dp minimum height.
