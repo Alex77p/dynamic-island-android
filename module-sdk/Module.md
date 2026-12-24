@@ -1,8 +1,8 @@
 # Module Dynamic Island module SDK
 
-Build add-on modules for [Dynamic Island for Android](https://ajitpal.github.io/dynamic-island-android/sdk/).
+Build add-on modules for [Dynamic Island for Android](https://alex77p.github.io/dynamic-island-android/sdk/).
 Start with `IslandModuleService`, post `IslandCard`s and an `IslandTile`, and see the
-[guide](https://ajitpal.github.io/dynamic-island-android/sdk/modules.html) for manifests, security and listing.
+[guide](https://alex77p.github.io/dynamic-island-android/sdk/modules.html) for manifests, security and listing.
 
 # Package com.ajit.dynamicisland.sdk
 
