@@ -137,6 +137,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 edgeBarGestureController?.setAvailable(entries.isNotEmpty())
             } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
+                if (!enabled) edgeBarRenderer?.hide()
                 edgeBarGestureController?.setEnabled(enabled)
             } }
             s.launch {
