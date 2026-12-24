@@ -9,6 +9,8 @@ import android.os.Bundle
  * Rendering and gesture ownership remain in the trusted host.
  */
 object EdgeBarContract {
+    /** Only this first-party module may publish host-owned Edge Bar entries. */
+    const val MODULE_PACKAGE = "com.ajit.dynamicisland.module.edgebar"
     const val PAYLOAD_VERSION = 1
     const val K_VERSION = "edgeBarVersion"
     const val K_ENABLED = "edgeBarEnabled"
@@ -102,7 +104,7 @@ object EdgeBarContract {
                 putString(G_OUTWARD_ACTION, outward)
                 putBoolean(G_HAPTICS, raw.getBoolean(G_HAPTICS, false))
                 putInt(G_HANDLE_HEIGHT_DP, raw.getInt(G_HANDLE_HEIGHT_DP, 180).coerceIn(48, 520))
-                putInt(G_HANDLE_WIDTH_DP, raw.getInt(G_HANDLE_WIDTH_DP, 18).coerceIn(5, 50))
+                putInt(G_HANDLE_WIDTH_DP, raw.getInt(G_HANDLE_WIDTH_DP, 48).coerceIn(40, 72))
                 putInt(G_PILL_WIDTH, raw.getInt(G_PILL_WIDTH, 4).coerceIn(1, 10))
                 val pillColor = raw.getString(G_PILL_COLOR, "#FFFFFFFF")
                 putString(G_PILL_COLOR, pillColor.takeIf { it.matches(Regex("#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")) } ?: "#FFFFFFFF")

@@ -71,7 +71,7 @@ class EdgeBarContractTest {
         )
         val config = EdgeBarContract.validate(payload)!!.getBundle(EdgeBarContract.K_GESTURE)!!
         assertEquals(520, config.getInt(EdgeBarContract.G_HANDLE_HEIGHT_DP))
-        assertEquals(5, config.getInt(EdgeBarContract.G_HANDLE_WIDTH_DP))
+        assertEquals(40, config.getInt(EdgeBarContract.G_HANDLE_WIDTH_DP))
         assertEquals(10, config.getInt(EdgeBarContract.G_PILL_WIDTH))
         assertEquals("#FFFFFFFF", config.getString(EdgeBarContract.G_PILL_COLOR))
         assertEquals(0, config.getInt(EdgeBarContract.G_OPACITY))

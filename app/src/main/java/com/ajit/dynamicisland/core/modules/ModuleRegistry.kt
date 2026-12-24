@@ -424,13 +424,30 @@ object ModuleRegistry {
             main.post { c.tile = null; publish() }
         }
         override fun setEdgeBar(payload: Bundle?) {
-            if (payload == null || Binder.getCallingUid() != c.uid) return
-            val validated = EdgeBarContract.validate(payload) ?: return
-            main.post { if (c.module != null) { c.edgeBarPayload = validated; c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false); c.edgeBarGestureConfig = validated.getBundle(EdgeBarContract.K_GESTURE); publish() } }
+            if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE ||
+                payload == null || Binder.getCallingUid() != c.uid) return
+            // A module is a separate process boundary. Malformed parcel contents must be rejected,
+            // not allowed to escape this Binder callback and disrupt the host service.
+            val validated = runCatching { EdgeBarContract.validate(payload) }.getOrNull() ?: return
+            main.post {
+                if (conns[c.info.pkg] === c && c.module != null) {
+                    c.edgeBarPayload = validated
+                    c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false)
+                    c.edgeBarGestureConfig = validated.getBundle(EdgeBarContract.K_GESTURE)
+                    publish()
+                }
+            }
         }
         override fun clearEdgeBar() {
-            if (Binder.getCallingUid() != c.uid) return
-            main.post { c.edgeBarPayload = null; c.edgeBarEnabled = false; c.edgeBarGestureConfig = null; publish() }
+            if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || Binder.getCallingUid() != c.uid) return
+            main.post {
+                if (conns[c.info.pkg] === c) {
+                    c.edgeBarPayload = null
+                    c.edgeBarEnabled = false
+                    c.edgeBarGestureConfig = null
+                    publish()
+                }
+            }
         }
     }
 

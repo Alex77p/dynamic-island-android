@@ -105,7 +105,7 @@ class MainActivity : AppCompatActivity() {
                 }.setNegativeButton("Cancel", null).show()
         }, matchWrap())
         addAppearanceSlider(appearance, "Handle height", appearancePrefs.handleHeight, 48, 520, "dp") { appearancePrefs.handleHeight = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
-        addAppearanceSlider(appearance, "Touch-zone width", appearancePrefs.handleWidth, 40, 72, "dp") { appearancePrefs.handleWidth = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
+        addAppearanceSlider(appearance, "Touch-zone width", appearancePrefs.handleWidth, 40, 72, "dp") { appearancePrefs.handleWidth = it; EdgeBarPrefs.setGestureInt(this, EdgeBarContract.G_HANDLE_SIZE, it); preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Pill thickness", appearancePrefs.pillWidth, 1, 10, "") { appearancePrefs.pillWidth = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Opacity", appearancePrefs.panelOpacity, 0, 100, "%") { appearancePrefs.panelOpacity = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Vertical position", (appearancePrefs.handleYFraction * 100).toInt(), 5, 95, "%") { appearancePrefs.handleYFraction = it / 100f; preview.refreshPreview(); EdgeBarModule.refresh(this) }
@@ -155,7 +155,6 @@ class MainActivity : AppCompatActivity() {
         addSlider(gestures, "Maximum swipe duration", gestureConfig.getInt(EdgeBarContract.G_MAX_DURATION, 900), 250, 1500, "ms", EdgeBarContract.G_MAX_DURATION)
         addSlider(gestures, "Direction strictness", (gestureConfig.getFloat(EdgeBarContract.G_ANGLE_RATIO, 1.25f) * 100).toInt(), 100, 250, "x100", EdgeBarContract.G_ANGLE_RATIO)
         addSlider(gestures, "Edge inset", gestureConfig.getInt(EdgeBarContract.G_EDGE_INSET, 32), 8, 64, "dp", EdgeBarContract.G_EDGE_INSET)
-        addSlider(gestures, "Handle hit-target width", gestureConfig.getInt(EdgeBarContract.G_HANDLE_SIZE, 48), 40, 72, "dp", EdgeBarContract.G_HANDLE_SIZE)
         gestures.addView(button("Customize tap action") {
             chooseGestureValue("Tap action", arrayOf("Toggle panel", "Open panel", "Do nothing"),
                 arrayOf(EdgeBarContract.ACTION_TOGGLE, EdgeBarContract.ACTION_OPEN, EdgeBarContract.ACTION_NONE), EdgeBarContract.G_TAP_ACTION)

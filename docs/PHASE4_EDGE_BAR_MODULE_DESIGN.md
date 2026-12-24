@@ -203,3 +203,18 @@ automation are not copied into the module. The host continues to own its single 
 and accessibility service. No additional runtime permission is introduced.
 
 Physical behavior remains reserved for the final Maturing workstream.
+
+
+## Final source-audit hardening — 2026-12-24
+
+- The host accepts Edge Bar payloads only from the dedicated first-party Edge Bar package; other approved modules cannot register edge-panel entries.
+- The host re-validates the calling UID and payload, rejects malformed parcel data inside the Binder boundary, and ignores callbacks from stale/disconnected module bindings.
+- The open panel is non-modal: taps outside the panel pass through to the underlying app and dismiss the panel. The overlay becomes non-touchable again after dismissal.
+- Handle-width settings now use one 40–72 dp control and the same bounds in the SDK contract and host gesture controller.
+- Gesture trackers are recycled when a handle is detached or removed during side reconfiguration.
+
+### Automated Phase 4 exit gate
+
+Phase 4 is ready to leave implementation only after the latest branch head passes Android CI (build, all unit tests, lint, documentation/catalogue validation) and the source audit confirms: no Edge Bar-owned overlay/accessibility/notification permissions; host-only overlay ownership; dedicated-module UID gating; bounded payload validation; deterministic settings persistence; gesture cancellation/cleanup; panel dismissal and reduced-motion handling; app-launch revalidation and Standard fallback; and third-party license notices.
+
+Physical-device checks and production signing/install verification remain in Maturing. This phase does not claim OEM freeform compatibility or physical gesture validation.

@@ -35,7 +35,7 @@ internal data class EdgeBarGestureSettings(
     val outwardAction: String = C.ACTION_DISMISS,
     val haptics: Boolean = false,
     val handleHeightDp: Int = 180,
-    val handleWidthDp: Int = 18,
+    val handleWidthDp: Int = 48,
     val pillWidth: Int = 4,
     val pillColor: String = "#FFFFFFFF",
     val pillOpacity: Int = 100,
@@ -59,7 +59,7 @@ internal data class EdgeBarGestureSettings(
                 outwardAction = bundle.getString(C.G_OUTWARD_ACTION, C.ACTION_DISMISS).takeIf { it in setOf(C.ACTION_NONE, C.ACTION_DISMISS, C.ACTION_TOGGLE) } ?: C.ACTION_DISMISS,
                 haptics = bundle.getBoolean(C.G_HAPTICS, false),
                 handleHeightDp = bundle.getInt(C.G_HANDLE_HEIGHT_DP, 180).coerceIn(48, 520),
-                handleWidthDp = bundle.getInt(C.G_HANDLE_WIDTH_DP, 18).coerceIn(5, 50),
+                handleWidthDp = bundle.getInt(C.G_HANDLE_WIDTH_DP, 48).coerceIn(40, 72),
                 pillWidth = bundle.getInt(C.G_PILL_WIDTH, 4).coerceIn(1, 10),
                 pillColor = bundle.getString(C.G_PILL_COLOR, "#FFFFFFFF"),
                 pillOpacity = bundle.getInt(C.G_OPACITY, 100).coerceIn(0, 100),
@@ -148,12 +148,15 @@ class EdgeBarGestureController(
     }
 
     fun detach() {
-        handles.values.forEach { handle ->
-            handle.touch.velocityTracker?.recycle()
-            handle.touch.velocityTracker = null
-            runCatching { wm.removeView(handle.view) }
-        }
-        handles.clear()
+        handles.keys.toList().forEach(::removeHandle)
+    }
+
+    private fun removeHandle(side: Boolean) {
+        val handle = handles.remove(side) ?: return
+        handle.touch.velocityTracker?.recycle()
+        handle.touch.velocityTracker = null
+        handle.view.animate().cancel()
+        runCatching { wm.removeView(handle.view) }
     }
 
     private fun refreshAttachment() {
@@ -167,9 +170,7 @@ class EdgeBarGestureController(
             detach()
             return
         }
-        handles.keys.filter { it !in wantedSides }.toList().forEach { side ->
-            handles.remove(side)?.let { runCatching { wm.removeView(it.view) } }
-        }
+        handles.keys.filter { it !in wantedSides }.toList().forEach(::removeHandle)
         wantedSides.forEach { fromRight ->
             val existing = handles[fromRight]
             if (existing == null) {

@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
+import android.view.MotionEvent
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
@@ -38,6 +39,12 @@ class EdgeBarRenderer(context: Context) {
         clipChildren = false
         clipToPadding = false
         visibility = View.GONE
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                hide()
+                true
+            } else false
+        }
     }
     private val panel = LinearLayout(app).apply {
         orientation = LinearLayout.VERTICAL
@@ -222,8 +229,14 @@ class EdgeBarRenderer(context: Context) {
 
     private fun setTouchEnabled(enabled: Boolean) {
         if (!attached) return
-        val touchFlag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        params.flags = if (enabled) params.flags and touchFlag.inv() else params.flags or touchFlag
+        val notTouchable = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val notTouchModal = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        val watchOutside = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        params.flags = if (enabled) {
+            (params.flags and notTouchable.inv()) or notTouchModal or watchOutside
+        } else {
+            (params.flags or notTouchable) and notTouchModal.inv() and watchOutside.inv()
+        }
         runCatching { wm.updateViewLayout(root, params) }
     }
 
