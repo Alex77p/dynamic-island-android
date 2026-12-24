@@ -221,7 +221,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
     private fun mediaSection(a: IslandActivity, coverAndTitle: View): View {
         val c = a.media!!
         val hasArt = a.image != null && !host.hideContent(a)
-        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt || prefs.ambientAlbumWave)
+        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt || prefs.ambientAlbumWave || prefs.mediaBlurEqualizer)
         val mediaFg = if (artBackground) Color.WHITE else pal.fg
         val mediaSecondary = if (artBackground) 0xFFDADADA.toInt() else pal.fg3
         val alignment = when (prefs.mediaControlAlignment) {
@@ -312,7 +312,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
             if (artBackground) {
                 addView(ImageView(ctx).apply {
                     setImageBitmap(a.image); scaleType = ImageView.ScaleType.CENTER_CROP
-                    if (host.blurMediaArt) setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
+                    if (host.blurMediaArt || prefs.mediaBlurEqualizer) setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
                     if (prefs.mediaBlurEqualizer && a.isPlaying) {
                         val pulse = ValueAnimator.ofFloat(1f, 1.06f).apply {
                             duration = 1150L; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
