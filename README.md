@@ -1,6 +1,6 @@
 <div align="center">
 
-# Dynamic Island for Android
+# Dynamic Island · Alex77p Mod for Android
 
 **An independently maintained, privacy-first Dynamic Island mod for Android 12+ phones.**
 Music, calls, timers, message previews with quick reply, live scores, deliveries, payments, charging and more.
