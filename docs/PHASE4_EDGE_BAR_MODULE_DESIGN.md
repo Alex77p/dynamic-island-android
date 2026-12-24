@@ -25,9 +25,9 @@ The first independent module scaffold is now present on the Phase 4 branch:
 - The module picker queries launcher activities only and caps the selected list at 12 entries; it does not request QUERY_ALL_PACKAGES.
 - The settings screen persists the enabled state, selected packages, and default launch mode locally.
 - The SDK payload now carries an explicit enabled bit. The host aggregates that state and owns the gesture handle and panel.
-- The host renderer now makes the panel touchable only while shown and re-resolves the selected package at tap time before launching it. Wide bounds and split-screen are best-effort requests; unsupported cases fall back to Standard. Windowed and Last Used remain fallback modes pending capability-aware implementation.
+- The host renderer makes the panel touchable only while shown and re-resolves the selected package at tap time. Windowed, Wide and Split-screen tile use a guarded best-effort freeform request with explicit bounds; a rejected request falls back to Standard. Last Used stores and reuses the effective mode, including a Standard fallback.
 
-This is an implementation-in-progress, not a completed Phase 4 release. CI and on-device validation are still required. Per-app launch overrides, sorting/reordering, themes, icon customization, robust mode capability detection, and broader gesture/navigation testing remain future work.
+This is an implementation-in-progress, not a completed Phase 4 release. CI and on-device validation are still required. Per-app launch overrides and ordered favorites are implemented. Theme/icon customization, Android deep shortcuts, and broad OEM compatibility validation remain outside the current first-release implementation.
 
 ## User experience
 
@@ -58,18 +58,18 @@ The launch-mode selector is a user preference, not a promise that Android or eve
 | Mode | Intended behavior | Platform caveat |
 |---|---|---|
 | **Standard** | Launch through the app's normal launcher intent. This is the default and universal fallback. | Supported for ordinary launchable apps. |
-| **Windowed** | Request a freeform/floating window when the OS, device configuration, and target app permit it. | Freeform availability and public launch controls vary by Android/OEM build; do not use hidden APIs or privileged settings. |
+| **Windowed** | Request a freeform/floating window when the OS, device configuration, and target app permit it. | The request uses guarded reflection and may be blocked by Android hidden-API policy. |
 | **Wide** | Request a wider launch area/bounds while retaining a normal app task. | Treat bounds as a best-effort hint; Android may ignore or resize them, and orientation is not guaranteed. |
-| **Split-screen** | Request adjacent/split-screen launch when the device and target app support multi-window. | Android may reject or ignore the request; the host must not force unsupported modes. |
-| **Last Used** | Reuse the last successfully applied non-Last-Used mode for that app; if none exists, use the global default. | Persist per package and update only after a launch request is accepted/observed as successful. |
+| **Split-screen tile** | Request a half-width freeform tile positioned at the left side of the display. | This is not Android's native split-screen organizer; Android/OEM policy may reject or ignore freeform. |
+| **Last Used** | Reuse the last effective launch mode recorded for that app; if none exists, use Standard. | A rejected freeform request is recorded as Standard, so Last Used reflects the actual fallback path. |
 
 Implementation rules:
 
 - Store a global default and per-package overrides. A per-app override takes precedence.
 - Keep **Standard** as the initial default and the unconditional fallback.
 - Resolve the effective mode at tap time, then pass a constrained launch request from the host. The module cannot issue arbitrary intents or window-management commands.
-- Use only public Android APIs and documented intent/activity options available at the app's minimum supported SDK. Gate API-specific behavior by SDK level and device capability.
-- Never claim a mode succeeded merely because an intent was sent. Where Android exposes no reliable confirmation, describe the mode as “requested” and allow the user to choose Standard.
+- Use public launch-bounds APIs plus a guarded reflective request to Android's freeform windowing option. Hidden-API policy may block the reflective call; never request exemptions, privileged permissions, root, Shizuku, or ADB to bypass that policy.
+- Treat freeform as best-effort: a successful `startActivity` call only confirms that Android accepted the launch request, not that every OEM will present the exact requested geometry.
 - Do not silently change system developer settings, force orientation, resize unrelated tasks, or request root/Shizuku/ADB privileges.
 - The editor should show availability/limitations and the fallback behavior before the user saves a mode.
 
@@ -95,8 +95,8 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 - Host renders only validated declarative entries; malformed, oversized, stale, or unauthorized payloads are rejected.
 - The edge gesture does not prevent Android Back navigation; where gesture support is unavailable, the fallback remains functional.
 - Global and per-app launch preferences persist across process restart and have deterministic precedence.
-- Standard launches reliably; Windowed, Wide, and Split-screen are capability-gated and report unsupported/rejected requests without crashing; Last Used falls back correctly.
-- No hidden APIs, privileged settings, root, Shizuku, or ADB are required for launch modes.
+- Standard launches through the normal launcher intent. Windowed, Wide and Split-screen tile are best-effort freeform requests with Standard fallback; Last Used reuses the recorded effective mode.
+- No hidden-API exemptions, privileged settings, root, Shizuku, or ADB are required for launch modes.
 - Panel supports dynamic theme, large text, TalkBack, minimum 48 dp targets, and reduced motion.
 - Unit tests cover payload validation, action authorization, launch-mode resolution/fallback, configuration persistence, and module lifecycle.
 - Physical validation includes Redmi A3x / Android 16 plus another Android device/navigation mode before a general compatibility claim.
@@ -114,7 +114,7 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 
 ### Milestone 4.3 — Gesture engine
 
-**Initial implementation added on the Phase 4 branch; CI and physical gesture validation pending.**
+**Initial implementation is present; gesture refinement and physical validation are intentionally paused while the remaining non-gesture Phase 4 work is completed.**
 
 - Adds a host-owned, default-off edge handle using the AccessibilityService overlay context.
 - The transparent 48 dp touch target is inset 32 dp from the physical right edge; only a narrow pill is visible, leaving the usual system-back start zone unobstructed.
@@ -126,7 +126,7 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 
 ### Milestone 4.1 — SDK architecture and contract
 
-**Status: implemented on the Phase 4 branch; CI and review pending.**
+**Status: implemented and CI-validated on the Phase 4 branch; final review and device integration checks remain.**
 
 - Added module SDK artifact version 2.4.0 and host contract API 3.
 - Added a versioned declarative payload containing only explicit app package targets, labels, stable IDs and constrained launch-mode identifiers.
