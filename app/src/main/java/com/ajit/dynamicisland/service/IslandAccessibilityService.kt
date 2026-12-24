@@ -165,8 +165,12 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         overlay?.onSettingsChanged()
-        // Recompute the host-owned handle bounds/vertical offset after rotation or density changes.
-        if (prefs.islandOn) ensureEdgeBar()
+        // Rebuild display-sized panel bounds after rotation; this closes an open panel cleanly.
+        if (prefs.islandOn) {
+            edgeBarRenderer?.detach()
+            edgeBarRenderer?.attach()
+            ensureEdgeBar()
+        }
     }
 
     override fun onDestroy() {
