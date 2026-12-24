@@ -19,6 +19,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        // Release modules are protected by the production host's signature permission.
+        manifestPlaceholders["hostPermission"] = "com.ajit.dynamicisland.permission.HOST"
     }
     signingConfigs {
         create("release") {
@@ -31,6 +33,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Debug host has applicationIdSuffix .debug and a distinct signature permission.
+            manifestPlaceholders["hostPermission"] = "com.ajit.dynamicisland.debug.permission.HOST"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
