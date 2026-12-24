@@ -530,7 +530,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             Prefs.MEDIA_CONTROLS_SCALE, Prefs.MEDIA_LYRICS_SCALE
         )
         val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in previewPreferenceKeys) applyPreferences(key)
+            if (key != null && key in previewPreferenceKeys) applyPreferences(key)
         }
         card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
