@@ -212,17 +212,6 @@ class EdgeBarRenderer(context: Context) {
         }
     }
 
-    /** Renders the host app itself as a temporary visual fixture for the debug-only test screen. */
-    fun showDebugPreview(): Boolean {
-        val label = runCatching {
-            app.packageManager.getApplicationLabel(app.applicationInfo).toString()
-        }.getOrDefault("Dynamic Island")
-        entries = listOf(EdgeBarEntry("debug-preview", app.packageName, label, EdgeBarContract.MODE_STANDARD))
-        rebuildRows()
-        show()
-        return shown
-    }
-
     fun detach() {
         motion?.cancel()
         root.animate().cancel()
