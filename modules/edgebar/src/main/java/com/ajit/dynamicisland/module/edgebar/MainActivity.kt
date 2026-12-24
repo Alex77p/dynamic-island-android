@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         appsSummary = text("", 14f, 0xFFADB6C5.toInt(), false)
         apps.addView(appsSummary)
         apps.addView(button("Choose apps") { chooseApps() }, matchWrap().apply { topMargin = dp(12) })
+        apps.addView(button("Reorder favorites") { reorderFavorites() }, matchWrap().apply { topMargin = dp(8) })
 
         val behavior = section("App opening")
         modeSummary = text("", 14f, 0xFFADB6C5.toInt(), false)
@@ -140,7 +141,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "No launchable apps were found.", Toast.LENGTH_LONG).show()
             return
         }
-        val selected = EdgeBarPrefs.packages(this).toMutableSet()
+        val selected = EdgeBarPrefs.orderedPackages(this).toMutableList()
         val labels = appItems.map { it.label }.toTypedArray()
         val checked = appItems.map { it.packageName in selected }.toBooleanArray()
         val dialog = MaterialAlertDialogBuilder(this)
@@ -160,6 +161,49 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .create()
         dialog.show()
+    }
+
+    private fun reorderFavorites() {
+        val favorites = EdgeBarPrefs.orderedPackages(this).toMutableList()
+        if (favorites.size < 2) {
+            Toast.makeText(this, "Choose at least two apps to reorder.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = discoverLaunchableApps().associate { it.packageName to it.label }
+
+        fun showOrder() {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Reorder favorites")
+                .setItems(favorites.mapIndexed { index, pkg ->
+                    "${index + 1}. ${labels[pkg] ?: pkg}"
+                }.toTypedArray()) { _, index ->
+                    val pkg = favorites[index]
+                    val actions = arrayOf("Move to top", "Move up", "Move down", "Move to bottom")
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(labels[pkg] ?: pkg)
+                        .setItems(actions) { _, action ->
+                            val from = favorites.indexOf(pkg)
+                            val to = when (action) {
+                                0 -> 0
+                                1 -> (from - 1).coerceAtLeast(0)
+                                2 -> (from + 1).coerceAtMost(favorites.lastIndex)
+                                else -> favorites.lastIndex
+                            }
+                            if (from != to) {
+                                favorites.removeAt(from)
+                                favorites.add(to, pkg)
+                                EdgeBarPrefs.setPackages(this, favorites)
+                                EdgeBarModule.refresh(this)
+                            }
+                            showOrder()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+                .setPositiveButton("Done", null)
+                .show()
+        }
+        showOrder()
     }
 
     private fun chooseLaunchMode() {
