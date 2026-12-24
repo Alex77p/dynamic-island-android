@@ -1,6 +1,5 @@
 package com.ajit.dynamicisland.core
 
-import android.util.LruCache
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -12,7 +11,7 @@ data class SyncedLyricLine(val timeMs: Long, val text: String)
 
 /** Embedded LRC first; optional online lookup is strictly opt-in. */
 object LyricsManager {
-    private val cache = LruCache<String, List<SyncedLyricLine>>(50)
+    private val cache = LinkedHashMap<String, List<SyncedLyricLine>>(50, 0.75f, true)
     private val executor = Executors.newSingleThreadExecutor()
     private val pending = HashSet<String>()
     private val timestamp = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
@@ -23,12 +22,16 @@ object LyricsManager {
         val embedded = parseLrc(embeddedLrc)
         if (embedded.isNotEmpty()) return embedded
         val key = "${title.trim().lowercase()}::${artist.orEmpty().trim().lowercase()}"
-        cache.get(key)?.let { return it }
+        cache[key]?.let { return it }
         if (allowOnline && title.isNotBlank() && key !in pending) {
             pending += key
             executor.execute {
                 val result = fetch(title, artist.orEmpty(), durationMs)
-                synchronized(this) { cache.put(key, result); pending.remove(key) }
+                synchronized(this) {
+                    cache[key] = result
+                    if (cache.size > 50) cache.remove(cache.keys.first())
+                    pending.remove(key)
+                }
                 onLoaded()
             }
         }

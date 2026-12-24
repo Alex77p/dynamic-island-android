@@ -94,7 +94,7 @@ class MediaTracker(
         val lyrics = LyricsManager.load(
             title = title, artist = artist, durationMs = duration,
             embeddedLrc = meta.getString("android.media.metadata.LYRICS"),
-            allowOnline = prefs.onlineLyrics,
+            allowOnline = prefs.onlineLyrics && prefs.showMediaLyrics,
             onLoaded = { handler.post { publish() } },
         )
         IslandRepository.upsert(
