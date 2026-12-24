@@ -14,7 +14,7 @@ class EdgeBarModule : IslandModuleService() {
     }
 
     fun publishSelection() {
-        val selected = EdgeBarPrefs.packages(this).take(EdgeBarContract.MAX_ENTRIES)
+        val selected = EdgeBarPrefs.orderedPackages(this).take(EdgeBarContract.MAX_ENTRIES)
         val pm = packageManager
         val entries = selected.mapNotNull { pkg ->
             val launchable = try { pm.getLaunchIntentForPackage(pkg) != null } catch (_: Exception) { false }
