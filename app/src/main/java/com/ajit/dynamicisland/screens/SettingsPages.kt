@@ -205,10 +205,29 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             clipToOutline = true
             minimumHeight = dp(150)
         }
-        art.addView(android.widget.TextView(a).apply {
+        val artGlyph = android.widget.TextView(a).apply {
             text = "♪"; textSize = 54f; gravity = android.view.Gravity.CENTER
             setTextColor(0xDFFFFFFF.toInt())
-        }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        }
+        art.addView(artGlyph, android.widget.FrameLayout.LayoutParams(-1, -1))
+        if (prefs.spinningAlbumArt) {
+            val spin = android.animation.ValueAnimator.ofFloat(0f, 360f).apply {
+                duration = 12_000L; repeatCount = android.animation.ValueAnimator.INFINITE
+                interpolator = android.view.animation.LinearInterpolator()
+                addUpdateListener { artGlyph.rotation = it.animatedValue as Float }
+            }
+            art.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { spin.start() }
+                override fun onViewDetachedFromWindow(v: View) { spin.cancel(); artGlyph.rotation = 0f }
+            })
+        }
+        if (prefs.mediaBlurEqualizer) {
+            art.addView(android.widget.TextView(a).apply {
+                text = "▂  ▅  ▃  ▆  ▄"; textSize = 16f
+                setTextColor(0xDFFFFFFF.toInt()); gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(0, 0, 0, dp(12))
+            }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        }
         if (android.os.Build.VERSION.SDK_INT >= 31 && prefs.blurMediaArt) {
             art.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
                 dp(9).toFloat(), dp(9).toFloat(), android.graphics.Shader.TileMode.CLAMP
@@ -224,7 +243,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         }
         val coverAndTitle = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; gravity = alignment
-            addView(art, LinearLayout.LayoutParams(-1, dp(150)))
+            addView(art, LinearLayout.LayoutParams(-1, dp(if (prefs.fullCoverAlbumArt) 190 else 150)))
             addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             addView(artist, LinearLayout.LayoutParams(-1, -2))
         }
