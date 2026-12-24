@@ -37,6 +37,13 @@ class BatteryModule : IslandModuleService() {
         refresh.run()
     }
 
+    override fun onDestroy() {
+        handler.removeCallbacks(refresh)
+        restoreBrightness()
+        restoreScreenTimeout()
+        super.onDestroy()
+    }
+
     override fun onIslandDisconnected() {
         handler.removeCallbacks(refresh)
         restoreBrightness()
