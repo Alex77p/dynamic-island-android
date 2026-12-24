@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         telemetry.addView(label("${info.levelPercent}%", 48f, 0xFFF4F6FA.toInt(), true))
         telemetry.addView(label("${info.statusText} · ${info.pluggedSource}", 15f, 0xFF8B95A5.toInt(), false))
         section(telemetry, "Charging")
-        row(telemetry, "Charging power", power)
+        row(telemetry, "Estimated battery-side power", power)
         row(telemetry, "Current", current)
         row(telemetry, "Voltage", voltage)
         section(telemetry, "Battery condition")
