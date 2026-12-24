@@ -26,10 +26,10 @@ class EdgeBarModule : IslandModuleService() {
                 id = pkg.take(EdgeBarContract.MAX_ID_LENGTH),
                 packageName = pkg,
                 label = label.ifBlank { pkg.substringAfterLast('.') },
-                launchMode = EdgeBarPrefs.launchMode(this)
+                launchMode = EdgeBarPrefs.appLaunchMode(this, pkg)
             )
         }
-        island.setEdgeBar(entries, EdgeBarPrefs.enabled(this) && entries.isNotEmpty())
+        island.setEdgeBar(entries, EdgeBarPrefs.enabled(this) && entries.isNotEmpty(), EdgeBarPrefs.gestureConfig(this))
     }
 
     companion object {
