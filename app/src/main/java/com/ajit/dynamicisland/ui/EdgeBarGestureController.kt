@@ -90,7 +90,9 @@ internal object EdgeBarGestureClassifier {
         val horizontalDirection = abs(dx) > abs(dy) * settings.angleRatio
         val movedBeyondTapSlop = abs(dx) >= touchSlopPx * 2f
         val distanceSwipe = abs(dx) >= distance
-        val fastFlick = abs(velocityX) >= minimumFlingVelocityPxPerSecond && movedBeyondTapSlop
+        val velocityMatchesDirection = velocityX == 0f || (velocityX < 0f) == (dx < 0f)
+        val fastFlick = velocityMatchesDirection &&
+            abs(velocityX) >= minimumFlingVelocityPxPerSecond && movedBeyondTapSlop
         val horizontal = horizontalDirection && (distanceSwipe || fastFlick)
         return when {
             horizontal && inward -> EdgeBarGesture.OPEN
@@ -233,6 +235,8 @@ class EdgeBarGestureController(
                 touch.downY = event.rawY
                 touch.downAt = event.eventTime
                 touch.cancelled = false
+                view.animate().cancel()
+                view.animate().scaleX(0.94f).scaleY(0.98f).setDuration(85L).start()
                 view.parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
@@ -270,6 +274,8 @@ class EdgeBarGestureController(
                 tracker?.recycle()
                 touch.velocityTracker = null
                 touch.cancelled = false
+                view.animate().cancel()
+                view.animate().scaleX(1f).scaleY(1f).setDuration(125L).start()
                 when (gesture) {
                     EdgeBarGesture.OPEN -> { performAction(settings.inwardAction); feedback(view) }
                     EdgeBarGesture.DISMISS -> { performAction(settings.outwardAction); feedback(view) }
@@ -282,6 +288,8 @@ class EdgeBarGestureController(
                 touch.velocityTracker?.recycle()
                 touch.velocityTracker = null
                 touch.cancelled = false
+                view.animate().cancel()
+                view.animate().scaleX(1f).scaleY(1f).setDuration(125L).start()
                 return true
             }
         }

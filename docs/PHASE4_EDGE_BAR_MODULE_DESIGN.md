@@ -122,7 +122,7 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 - The transparent 48 dp touch target is inset 32 dp from the physical right edge; only a narrow pill is visible, leaving the usual system-back start zone unobstructed.
 - Tap toggles the panel; an inward horizontal swipe opens it; an outward swipe dismisses it.
 - The handle is non-focusable and does not consume Android Back. The existing host renderer remains non-touchable; the handle is the only touch target in this milestone.
-- Gesture options are exposed in the module settings. Gesture-engine refinement and physical gesture validation are paused; no OEM compatibility claim is made.
+- Gesture options are exposed in the module settings. Native press feedback uses short ViewPropertyAnimator scale transitions; physical gesture validation remains deferred, and no OEM compatibility claim is made.
 - The handle is attached only while the gesture preference is enabled and at least one validated Edge Bar entry is available.
 - System navigation behavior varies by OEM and navigation mode; test both gesture and three-button navigation before making compatibility claims.
 
