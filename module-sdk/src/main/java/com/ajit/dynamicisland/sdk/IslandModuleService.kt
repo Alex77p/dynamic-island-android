@@ -222,7 +222,7 @@ object HostVerifier {
             PackageManager.GET_META_DATA,
         )
         services.firstNotNullOfOrNull { it.serviceInfo.metaData?.getString(C.META_HOST_PACKAGE) }
-            ?.takeIf { it.isNotBlank() } ?: C.HOST_PACKAGE
+            ?.takeIf { it == C.HOST_PACKAGE || it == C.DEBUG_HOST_PACKAGE } ?: C.HOST_PACKAGE
     } catch (_: Exception) {
         C.HOST_PACKAGE
     }
