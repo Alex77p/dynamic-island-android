@@ -264,7 +264,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
         btn(R.drawable.ic_next, MediaCmd.NEXT, dp(44))
         val lyric = TextView(ctx).apply {
             setTextColor(mediaFg); textSize = 13f * prefs.mediaLyricsScale
-            gravity = Gravity.CENTER; maxLines = 2
+            gravity = Gravity.CENTER; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END; includeFontPadding = false
             visibility = if (!host.hideContent(a) && prefs.showMediaLyrics && a.lyrics.isNotEmpty()) View.VISIBLE else View.GONE
         }
@@ -331,8 +331,53 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
                     addView(AmbientAlbumWaveView(ctx, a.accent),
                         FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 }
+                if (prefs.mediaBlurEqualizer && a.isPlaying) {
+                    addView(MediaEqualizerOverlay(ctx, a.accent),
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                }
             }
             addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /** Animated bars over the blurred album image; lifecycle-bound to the attached media card. */
+    private inner class MediaEqualizerOverlay(context: Context, private val accent: Int) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = dp(3).toFloat()
+        }
+        private var phase = 0f
+        private val animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 900L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                phase = it.animatedValue as Float
+                invalidate()
+            }
+        }
+        init {
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { if (!animator.isStarted) animator.start() }
+                override fun onViewDetachedFromWindow(v: View) { animator.cancel() }
+            })
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            if (width <= 0 || height <= 0) return
+            val gap = dp(9).toFloat()
+            val barWidth = dp(3).toFloat()
+            val total = 5 * barWidth + 4 * gap
+            val left = (width - total) / 2f
+            val baseline = height - dp(18).toFloat()
+            paint.alpha = 190
+            for (i in 0 until 5) {
+                val amplitude = kotlin.math.abs(kotlin.math.sin(phase + i * 0.82)).toFloat()
+                val barHeight = dp(7).toFloat() + dp(22).toFloat() * amplitude
+                val x = left + i * (barWidth + gap) + barWidth / 2f
+                canvas.drawLine(x, baseline - barHeight, x, baseline, paint)
+            }
         }
     }
 
