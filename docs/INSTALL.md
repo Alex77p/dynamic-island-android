@@ -3,7 +3,7 @@
 Works on **Android 12 or newer** phones. It looks best on phones with a centred punch-hole camera; notches and side punch-holes work too (use the offsets).
 
 ## 1. Install the APK
-1. Download `DynamicIsland-vX.Y.Z.apk` from the [latest release](https://github.com/ajitpal/dynamic-island-android/releases/latest).
+1. Download `DynamicIsland-vX.Y.Z.apk` from the [latest release](https://github.com/Alex77p/dynamic-island-android/releases/latest).
 2. Open it. Allow your browser or file manager to "install unknown apps" if asked.
 3. **Play Protect** may warn that the developer is unknown, because the app isn't on the Play Store. Tap **More details → Install anyway**. The full source is in this repo.
 
@@ -52,7 +52,7 @@ Choose a theme, width, height, roundness, opacity and animation speed to taste. 
 ## 5. Keep it up to date
 Install the **Updater** module (`Island-Module-Updater-v….apk`, listed first in **Modules → Get more**). It checks GitHub once a day and shows new versions in **Settings → Software Update**, as a tile on the Island tab and as a notification. Tap **Update All**: Android asks once whether Updater may install apps, then asks you to confirm each app. The island app itself still never goes online.
 
-Without the Updater, download new versions from [Releases](https://github.com/ajitpal/dynamic-island-android/releases/latest) as before.
+Without the Updater, download new versions from [Releases](https://github.com/Alex77p/dynamic-island-android/releases/latest) as before.
 
 ## 6. Meeting Notes in Hindi or Hinglish
 1. In **Meeting Notes**, under **Language**, pick **हिन्दी** or **Hindi + English**.
@@ -68,4 +68,4 @@ Without the Updater, download new versions from [Releases](https://github.com/aj
 | Tapping the island doesn't open apps (Xiaomi) | Allow *Display pop-up windows while running in background* |
 | Island hidden during videos/games | That's "Hide in full-screen apps" (off by default). Turn it off if your skin misreports full screen. |
 | Wrong position or size | Use Calibrate + offsets, then **Reset look & position** if needed |
-| Still stuck | [Open an issue](https://github.com/ajitpal/dynamic-island-android/issues/new/choose) with your phone model + a Diagnostics screenshot |
+| Still stuck | [Open an issue](https://github.com/Alex77p/dynamic-island-android/issues/new/choose) with your phone model + a Diagnostics screenshot |

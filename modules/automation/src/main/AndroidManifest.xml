@@ -18,7 +18,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Lets Tasker, MacroDroid, Automate or any app with your secret key show cards in the island, and adds two tools that trigger your automations." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".SettingsActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <!-- Automation apps send intents here. Protected by a per-install secret key. -->

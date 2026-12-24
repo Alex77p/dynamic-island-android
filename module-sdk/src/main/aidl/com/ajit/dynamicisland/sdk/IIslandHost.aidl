@@ -12,4 +12,8 @@ interface IIslandHost {
     /** API 2: show or update this module's tile on the app's Island tab (one per module). */
     oneway void postTile(in Bundle tile);
     oneway void removeTile();
+    /** API 3: replace this module's validated declarative Edge Bar entries. */
+    oneway void setEdgeBar(in Bundle payload);
+    /** API 3: remove this module's Edge Bar contribution. */
+    oneway void clearEdgeBar();
 }

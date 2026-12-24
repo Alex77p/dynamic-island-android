@@ -13,6 +13,8 @@ import com.ajit.dynamicisland.core.IslandTools
 import com.ajit.dynamicisland.core.Prefs
 import com.ajit.dynamicisland.core.SystemEventMonitor
 import com.ajit.dynamicisland.ui.IslandOverlay
+import com.ajit.dynamicisland.ui.EdgeBarRenderer
+import com.ajit.dynamicisland.ui.EdgeBarGestureController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +32,8 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private lateinit var prefs: Prefs
     private var overlay: IslandOverlay? = null
+    private var edgeBarRenderer: EdgeBarRenderer? = null
+    private var edgeBarGestureController: EdgeBarGestureController? = null
     private var monitor: SystemEventMonitor? = null
     private var scope: CoroutineScope? = null
     private val ignoredPackages = mutableSetOf("com.android.systemui")
@@ -75,11 +79,33 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     /** The master switch: remove the island window when off, put it back when on. The service keeps running so this is instant. */
+    private fun ensureEdgeBar() {
+        val renderer = edgeBarRenderer ?: EdgeBarRenderer(this).also { edgeBarRenderer = it }
+        // Never expose a gesture handle that cannot open its corresponding panel.
+        val rendererReady = renderer.attach()
+        val entries = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value
+        renderer.submit(entries)
+        if (edgeBarGestureController == null) {
+            edgeBarGestureController = EdgeBarGestureController(
+                this,
+                onOpen = { edgeBarRenderer?.show() },
+                onToggle = { edgeBarRenderer?.toggle() },
+                onDismiss = { edgeBarRenderer?.hide() }
+            )
+        }
+        edgeBarGestureController?.setConfig(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarGestureConfig.value)
+        edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
+        edgeBarGestureController?.setEnabled(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
+    }
+
     private fun applyOnOff() {
         if (prefs.islandOn) {
             if (overlay == null) overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+            ensureEdgeBar()
         } else {
             overlay?.detach(); overlay = null
+            edgeBarGestureController?.detach(); edgeBarGestureController = null
+            edgeBarRenderer?.detach(); edgeBarRenderer = null
         }
         IslandToggleTile.refresh(this)
     }
@@ -87,13 +113,17 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         running = true
+        instance = this
         prefs = Prefs(this)
         updateKeyFiltering()
         try {
             getSystemService(InputMethodManager::class.java)?.inputMethodList?.forEach { ignoredPackages += it.packageName }
         } catch (_: Exception) {}
 
-        if (prefs.islandOn) overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+        if (prefs.islandOn) {
+            overlay = IslandOverlay(this, prefs) { performGlobalAction(it) }.also { it.attach() }
+            ensureEdgeBar()
+        }
         IslandToggleTile.refresh(this)
         monitor = SystemEventMonitor(this, prefs).also { it.start() }
         IslandTools.restore(this)
@@ -104,6 +134,19 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { IslandRepository.peeks.collect { overlay?.onPeek(it) } }
             s.launch { com.ajit.dynamicisland.core.inbox.InboxStore.version.collect { overlay?.onInboxChanged() } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.tools.collect { overlay?.onSettingsChanged() } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { entries ->
+                edgeBarRenderer?.submit(entries)
+                // Retry a transient overlay attach failure when the module publishes its entries.
+                val rendererReady = edgeBarRenderer?.attach() == true
+                edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
+            } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
+                if (!enabled) edgeBarRenderer?.hide()
+                edgeBarGestureController?.setEnabled(enabled)
+            } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarGestureConfig.collect { config ->
+                edgeBarGestureController?.setConfig(config)
+            } }
             s.launch {
                 combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
                     .collect { overlay?.refresh() }
@@ -124,6 +167,12 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         overlay?.onSettingsChanged()
+        // Rebuild display-sized panel bounds after rotation; this closes an open panel cleanly.
+        if (prefs.islandOn) {
+            edgeBarRenderer?.detach()
+            edgeBarRenderer?.attach()
+            ensureEdgeBar()
+        }
     }
 
     override fun onDestroy() {
@@ -133,18 +182,24 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private fun cleanup() {
         running = false
+        if (instance === this) instance = null
         try { prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener) } catch (_: Exception) {}
         scope?.cancel(); scope = null
         com.ajit.dynamicisland.core.modules.ModuleRegistry.stop()
         monitor?.stop(); monitor = null
         overlay?.detach(); overlay = null
+        edgeBarGestureController?.detach(); edgeBarGestureController = null
+        edgeBarRenderer?.detach(); edgeBarRenderer = null
     }
 
     companion object {
         const val ACTION_TOGGLE_ISLAND = "toggle_island"
         const val ACTION_OPEN_APP = "open_app"
-
         @Volatile var running = false
             private set
+
+        @Volatile private var instance: IslandAccessibilityService? = null
+
+
     }
 }

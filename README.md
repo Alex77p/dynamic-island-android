@@ -1,15 +1,14 @@
 <div align="center">
 
-# Dynamic Island for Android
+# Dynamic Island · Alex77p Mod for Android
 
-**An open-source, privacy-first Dynamic Island for any Android 12+ phone with a punch-hole or notch.**
+**An independently maintained, privacy-first Dynamic Island mod for Android 12+ phones.**
 Music, calls, timers, message previews with quick reply, live scores, deliveries, payments, charging and more.
 At rest it shrinks into your camera hole and disappears.
 
-[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/ajitpal/badge.svg)](https://hub.xerj.org/contributors/ajitpal)
 
-[**Website**](https://ajitpal.github.io/dynamic-island-android/) ·
-[**Download APK**](https://github.com/ajitpal/dynamic-island-android/releases/latest) ·
+[**Project**](https://github.com/Alex77p/dynamic-island-android) ·
+[**Download APK**](https://github.com/Alex77p/dynamic-island-android/releases/latest) ·
 [Install guide](docs/INSTALL.md) ·
 [Features](docs/FEATURES.md) ·
 [How it works](docs/ARCHITECTURE.md) ·
@@ -23,6 +22,10 @@ At rest it shrinks into your camera hole and disappears.
 <img src="docs/screenshots/01-resting.webp" width="19%" alt="Invisible at rest"/> <img src="docs/screenshots/02-music.webp" width="19%" alt="Now playing"/> <img src="docs/screenshots/04-message-preview.webp" width="19%" alt="Message preview"/> <img src="docs/screenshots/06-call.webp" width="19%" alt="Incoming call"/> <img src="docs/screenshots/09-live-updates.webp" width="19%" alt="Live updates"/>
 
 <sub>The island (illustrations).</sub>
+
+**Independent project · Maintainer:** Alex sefer · **GitHub:** [@Alex77p](https://github.com/Alex77p) · **Instagram:** [@v_ayush.000_exe](https://www.instagram.com/v_ayush.000_exe/)
+
+*This is an independently maintained mod, not an official upstream release. Required upstream MIT notices remain in [LICENSE](LICENSE).*
 
 <img src="docs/screenshots/app/app-01-island.png" width="19%" alt="Island tab"/> <img src="docs/screenshots/app/app-02-modules.png" width="19%" alt="Modules tab with shortcuts"/> <img src="docs/screenshots/app/app-03-settings.png" width="19%" alt="Settings tab"/> <img src="docs/screenshots/app/app-06-welcome.png" width="19%" alt="Welcome"/> <img src="docs/screenshots/app/app-10-modules-dark.png" width="19%" alt="Modules tab, dark"/>
 
@@ -70,6 +73,7 @@ This app aims to be the clean alternative:
 | 🗣 **Speech Pack** (module) | Hindi and Hinglish speech-to-text on your phone (Meta's Omnilingual ASR) for Meeting Notes, when the phone's own speech recognition can't do Hindi offline. Hindi in Devanagari, English words in Latin letters. Offline after a one-time download. |
 | ✨ **AI Engine** (module) | A small language model on your phone (Qwen3 or Gemma 4 via LiteRT-LM, or Gemini Nano where available) for meeting notes, Catch me up and reply suggestions. Offline after a one-time download. |
 | 📅 **Calendar** (module) | Next meeting countdown, a pop-up 5 minutes before with one-tap Join (Meet, Zoom, Teams, Webex), progress while it runs. |
+| ▏ **Edge Bar** (module) | A standalone app launcher panel managed from the Dynamic Island Modules tab. Select up to 12 apps, enable the host-owned edge handle and choose a default launch mode. |
 | 🔗 **Automation Bridge** (module) | Tasker, MacroDroid or adb can show cards and tools in the island, protected by a secret key. |
 | ⏺️ **Screen Recorder** (module) | Record your screen from the island: 3-2-1 countdown, red REC timer with Pause and Stop, sound from the microphone, the phone or both, then Play or Share. Saved to Movies › Dynamic Island, never uploaded. |
 | 🌤️ **Weather & AQI** (module) | The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature and AQI, and alerts before rain and when the air turns poor. Data from Open-Meteo; location only while you look. |
@@ -100,6 +104,7 @@ Optional add-on apps, each with its own permissions. Modules from this repo swit
 | 🗣 **Speech Pack** 1.0.0 | Hindi and Hinglish speech-to-text on your phone (Meta's Omnilingual ASR) for Meeting Notes, when the phone's own speech recognition can't do Hindi offline. Hindi in Devanagari, English words in Latin letters. Offline after a one-time download. | Speech Pack, Try it on an audio file | Notifications, Internet (model download only) |
 | ✨ **AI Engine** 1.3.0 | A small language model on your phone (Qwen3 or Gemma 4 via LiteRT-LM, or Gemini Nano where available) for meeting notes, Catch me up and reply suggestions. Offline after a one-time download. | AI Engine, Try AI | Notifications, Internet (model download only) |
 | 📅 **Calendar** 1.1.0 | Next meeting countdown, a pop-up 5 minutes before with one-tap Join (Meet, Zoom, Teams, Webex), progress while it runs. | Next meeting, Open (settings) | Calendar |
+| ▏ **Edge Bar** 1.0.0 | A standalone app launcher panel managed from the Dynamic Island Modules tab. Select up to 12 apps, enable the host-owned edge handle and choose a default launch mode. | Choose apps, Enable Edge Bar | None |
 | 🔗 **Automation Bridge** 1.1.0 | Tasker, MacroDroid or adb can show cards and tools in the island, protected by a secret key. | Two automation tools you name, Open (settings) | None |
 | ⏺️ **Screen Recorder** 1.0.0 | Record your screen from the island: 3-2-1 countdown, red REC timer with Pause and Stop, sound from the microphone, the phone or both, then Play or Share. Saved to Movies › Dynamic Island, never uploaded. | Record screen, Recordings | Microphone (only for sound), Notifications |
 | 🌤️ **Weather & AQI** 1.0.0 | The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature and AQI, and alerts before rain and when the air turns poor. Data from Open-Meteo; location only while you look. | Weather, Forecast & AQI | Internet (Open-Meteo only), Approximate location (optional, only while open) |
@@ -109,7 +114,7 @@ Optional add-on apps, each with its own permissions. Modules from this repo swit
 
 ## Install (2 minutes)
 
-1. Download the latest **APK** (and any modules you want) from [Releases](https://github.com/ajitpal/dynamic-island-android/releases/latest) and open it. If Play Protect warns about an unknown developer, tap *More details → Install anyway*.
+1. Download the latest **APK** (and any modules you want) from [Releases](https://github.com/Alex77p/dynamic-island-android/releases/latest) and open it. If Play Protect warns about an unknown developer, tap *More details → Install anyway*.
 2. **Android 13+:** Android blocks notification and accessibility access for apps installed from a file. Try the toggle once, then go to *App info → ⋮ → Allow restricted settings*.
 3. In the app, turn on **Notification access** and the **Accessibility service**.
 4. Follow **"Keep it running"** for your phone brand (the app detects it).
@@ -136,7 +141,7 @@ See [PRIVACY.md](PRIVACY.md).
 ## Build from source
 
 ```bash
-git clone https://github.com/ajitpal/dynamic-island-android.git
+git clone https://github.com/Alex77p/dynamic-island-android.git
 cd dynamic-island-android
 ./gradlew assembleDebug            # → app/, modules/automation/, modules/calendar/ … build/outputs/apk/debug/
 ```
@@ -156,8 +161,8 @@ What's next, including the add-on module platform: **[ROADMAP.md](ROADMAP.md)**.
 
 ## How it was built
 
-This app was designed and built by [Ajit Kumar Pal](https://github.com/ajitpal) in a few short iterations with an AI pair-programmer (Claude), and tested on a real POCO M8. The story, including what went wrong and how each problem was fixed, is in the accompanying blog post.
+This independent mod is maintained by Alex sefer ([@Alex77p](https://github.com/Alex77p)). Project updates, support and development notes are published in this repository.
 
 ## License
 
-[MIT](LICENSE) © 2026 Ajit Kumar Pal. "Dynamic Island" is used descriptively; this project is not affiliated with Apple, Google or any phone maker.
+[MIT](LICENSE) — see the licence file for the required upstream copyright and permission notice. "Dynamic Island" is used descriptively; this project is not affiliated with Apple, Google or any phone maker.

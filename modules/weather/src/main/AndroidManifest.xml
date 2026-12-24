@@ -25,7 +25,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature, and alerts before rain and when the air turns poor. Data from Open-Meteo." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".MainActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <activity android:name=".MainActivity" android:exported="true" android:label="Weather" />

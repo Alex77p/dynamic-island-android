@@ -31,7 +31,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Scan QR codes and barcodes from the island: open links, join Wi-Fi, pay with UPI, add contacts. Scan documents into a straightened PDF. Read on your phone, with no internet permission." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".MainActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <activity android:name=".MainActivity" android:exported="true" android:label="Scanner" android:launchMode="singleTop" />

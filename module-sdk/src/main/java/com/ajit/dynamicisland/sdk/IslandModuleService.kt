@@ -54,6 +54,15 @@ abstract class IslandModuleService : Service() {
         override fun removeTile() {
             try { host?.removeTile() } catch (e: Exception) { Log.w(TAG, "removeTile failed", e) }
         }
+        /** API 3: publish explicitly selected app entries for host-owned Edge Bar rendering. */
+        override fun setEdgeBar(entries: List<EdgeBarEntry>, enabled: Boolean, gestureConfig: Bundle?) {
+            try { host?.setEdgeBar(EdgeBarPayload.create(entries, enabled, gestureConfig)) }
+            catch (e: Exception) { Log.w(TAG, "Edge Bar update rejected", e) }
+        }
+        /** API 3: remove this module's Edge Bar contribution. */
+        override fun clearEdgeBar() {
+            try { host?.clearEdgeBar() } catch (e: Exception) { Log.w(TAG, "Edge Bar clear failed", e) }
+        }
     }
 
     open fun onIslandConnected() {}
@@ -139,6 +148,10 @@ interface IslandClient {
     /** API 2: this module's tile on the app's Island tab. No-op on older islands. */
     fun postTile(tile: IslandTile)
     fun removeTile()
+    /** API 3: publish a bounded list of explicitly selected apps. */
+    fun setEdgeBar(entries: List<EdgeBarEntry>, enabled: Boolean = true, gestureConfig: Bundle? = null)
+    /** API 3: remove this module's Edge Bar contribution. */
+    fun clearEdgeBar()
 }
 
 /**
@@ -179,7 +192,8 @@ object HostVerifier {
     fun isTrustedCaller(ctx: Context, uid: Int): Boolean {
         val pm = ctx.packageManager
         val pkgs = pm.getPackagesForUid(uid) ?: return false
-        if (C.HOST_PACKAGE !in pkgs) return false
+        val hostPackage = expectedHostPackage(ctx)
+        if (hostPackage !in pkgs) return false
         if (trustAnyHost(ctx)) return true
 
         return try {
@@ -190,7 +204,7 @@ object HostVerifier {
             val moduleSigners = moduleInfo.signingInfo?.signingCertificateHistory ?: return false
             moduleSigners.any { certificate ->
                 pm.hasSigningCertificate(
-                    C.HOST_PACKAGE,
+                    hostPackage,
                     certificate.toByteArray(),
                     PackageManager.CERT_INPUT_RAW_X509,
                 )
@@ -200,14 +214,28 @@ object HostVerifier {
         }
     }
 
-    /** Is the Dynamic Island app installed (any build)? */
+    /** Resolve the host package for this module build, defaulting to the production package. */
+    private fun expectedHostPackage(ctx: Context): String = try {
+        val pm = ctx.packageManager
+        val services = pm.queryIntentServices(
+            Intent(C.ACTION_MODULE).setPackage(ctx.packageName),
+            PackageManager.GET_META_DATA,
+        )
+        services.firstNotNullOfOrNull { it.serviceInfo.metaData?.getString(C.META_HOST_PACKAGE) }
+            ?.takeIf { it == C.HOST_PACKAGE || it == C.DEBUG_HOST_PACKAGE } ?: C.HOST_PACKAGE
+    } catch (_: Exception) {
+        C.HOST_PACKAGE
+    }
+
+    /** Is the configured Dynamic Island host installed? */
     fun isHostInstalled(ctx: Context): Boolean = try {
-        ctx.packageManager.getPackageInfo(C.HOST_PACKAGE, 0); true
+        ctx.packageManager.getPackageInfo(expectedHostPackage(ctx), 0); true
     } catch (e: Exception) { false }
 
-    /** Open the Dynamic Island app's Modules screen. */
+    /** Open the configured Dynamic Island host's Modules screen. */
     fun openHostModules(ctx: Context): Boolean = try {
-        ctx.startActivity(Intent().setComponent(ComponentName(C.HOST_PACKAGE, "${C.HOST_PACKAGE}.ModulesActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val hostPackage = expectedHostPackage(ctx)
+        ctx.startActivity(Intent().setComponent(ComponentName(hostPackage, "${C.HOST_PACKAGE}.ModulesActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: Exception) { false }
 

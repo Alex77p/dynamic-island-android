@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Expose only launcher activities, not the full installed-package inventory. -->
+    <queries>
+        <package android:name="${hostPackage}" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_edge_bar"
+        android:label="Island · Edge Bar"
+        android:theme="@style/Theme.EdgeBar">
+
+        <service
+            android:name=".EdgeBarModule"
+            android:exported="true"
+            android:label="Edge Bar">
+            <intent-filter>
+                <action android:name="com.ajit.dynamicisland.action.MODULE" />
+            </intent-filter>
+            <meta-data
+                android:name="com.ajit.dynamicisland.module.DESCRIPTION"
+                android:value="A standalone edge app launcher with a host-rendered panel, safe edge handle and per-module app selection." />
+            <meta-data
+                android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY"
+                android:value=".MainActivity" />
+            <meta-data
+                android:name="com.ajit.dynamicisland.module.DEVELOPER"
+                android:value="Alex sefer" />
+            <meta-data
+                android:name="com.ajit.dynamicisland.module.HOST_PACKAGE"
+                android:value="${hostPackage}" />
+        </service>
+
+        <!-- Opened from the approved module card in Dynamic Island's Modules tab. No launcher intent. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:permission="${hostPermission}"
+            android:label="Edge Bar"
+            android:excludeFromRecents="false" />
+    </application>
+</manifest>

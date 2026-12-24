@@ -6,9 +6,10 @@ package com.ajit.dynamicisland.sdk
  * new keys are optional, unknown keys are ignored.
  */
 object IslandContract {
-    const val API_VERSION = 2
+    const val API_VERSION = 3
 
     const val HOST_PACKAGE = "com.ajit.dynamicisland"
+    const val DEBUG_HOST_PACKAGE = "com.ajit.dynamicisland.debug"
     /** Intent action a module's service must declare. */
     const val ACTION_MODULE = "com.ajit.dynamicisland.action.MODULE"
     /** Permission the host defines with protectionLevel="signature|knownSigner" (approved developers). */
@@ -23,6 +24,8 @@ object IslandContract {
     const val META_DEVELOPER = "com.ajit.dynamicisland.module.DEVELOPER"
     /** Development only: accept any host build (e.g. a debug-signed Dynamic Island). */
     const val META_TRUST_ANY_HOST = "com.ajit.dynamicisland.module.TRUST_ANY_HOST"
+    /** Optional expected host package for build variants; release modules default to HOST_PACKAGE. */
+    const val META_HOST_PACKAGE = "com.ajit.dynamicisland.module.HOST_PACKAGE"
 
     // ---- describe() ----
     const val K_TOOLS = "tools"            // ArrayList<Bundle>

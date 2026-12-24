@@ -26,6 +26,8 @@ import com.ajit.dynamicisland.core.Launcher
 import com.ajit.dynamicisland.core.Prefs
 import com.ajit.dynamicisland.sdk.IIslandHost
 import com.ajit.dynamicisland.sdk.IIslandModule
+import com.ajit.dynamicisland.sdk.EdgeBarContract
+import com.ajit.dynamicisland.sdk.EdgeBarEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
@@ -86,6 +88,13 @@ object ModuleRegistry {
 
     private val _tools = MutableStateFlow<List<ModuleTool>>(emptyList())
     val tools: StateFlow<List<ModuleTool>> = _tools
+
+    private val _edgeBarEntries = MutableStateFlow<List<EdgeBarEntry>>(emptyList())
+    val edgeBarEntries: StateFlow<List<EdgeBarEntry>> = _edgeBarEntries
+    private val _edgeBarEnabled = MutableStateFlow(false)
+    val edgeBarEnabled: StateFlow<Boolean> = _edgeBarEnabled
+    private val _edgeBarGestureConfig = MutableStateFlow(Bundle())
+    val edgeBarGestureConfig: StateFlow<Bundle> = _edgeBarGestureConfig
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -297,6 +306,9 @@ object ModuleRegistry {
         var tools: List<ModuleTool> = emptyList()
         var described: Bundle? = null
         var tile: ModuleTile? = null
+        var edgeBarPayload: Bundle? = null
+        var edgeBarEnabled: Boolean = false
+        var edgeBarGestureConfig: Bundle? = null
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -318,6 +330,9 @@ object ModuleRegistry {
         override fun onServiceDisconnected(name: ComponentName?) {
             module = null
             tile = null
+            edgeBarPayload = null
+            edgeBarEnabled = false
+            edgeBarGestureConfig = null
             clearCards(this)
             publish()
         }
@@ -383,6 +398,8 @@ object ModuleRegistry {
 
     private fun clearCards(c: Conn) {
         c.tile = null
+        c.edgeBarPayload = null
+        c.edgeBarEnabled = false
         c.cards.toList().forEach { IslandRepository.remove(activityId(c.info.pkg, it)) }
         c.cards.clear()
     }
@@ -405,6 +422,32 @@ object ModuleRegistry {
         override fun removeTile() {
             if (Binder.getCallingUid() != c.uid) return
             main.post { c.tile = null; publish() }
+        }
+        override fun setEdgeBar(payload: Bundle?) {
+            if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE ||
+                payload == null || Binder.getCallingUid() != c.uid) return
+            // A module is a separate process boundary. Malformed parcel contents must be rejected,
+            // not allowed to escape this Binder callback and disrupt the host service.
+            val validated = runCatching { EdgeBarContract.validate(payload) }.getOrNull() ?: return
+            main.post {
+                if (conns[c.info.pkg] === c && c.module != null) {
+                    c.edgeBarPayload = validated
+                    c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false)
+                    c.edgeBarGestureConfig = validated.getBundle(EdgeBarContract.K_GESTURE)
+                    publish()
+                }
+            }
+        }
+        override fun clearEdgeBar() {
+            if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || Binder.getCallingUid() != c.uid) return
+            main.post {
+                if (conns[c.info.pkg] === c) {
+                    c.edgeBarPayload = null
+                    c.edgeBarEnabled = false
+                    c.edgeBarGestureConfig = null
+                    publish()
+                }
+            }
         }
     }
 
@@ -534,6 +577,28 @@ object ModuleRegistry {
         _modules.value = list
         _tiles.value = conns.values.mapNotNull { it.tile }
         _tools.value = conns.values.flatMap { it.tools }
+
+        // Flatten approved, connected modules' bounded declarative contributions for the host renderer.
+        val edgeEntries = ArrayList<EdgeBarEntry>()
+        var edgeEnabled = false
+        conns.values.forEach { conn ->
+            val payload = conn.edgeBarPayload
+            if (conn.module != null && payload != null) {
+                edgeEnabled = edgeEnabled || conn.edgeBarEnabled
+                @Suppress("DEPRECATION")
+                val bundled = payload.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES) ?: arrayListOf()
+                bundled.forEach { item ->
+                    val id = item.getString(EdgeBarContract.K_ID)
+                    val pkg = item.getString(EdgeBarContract.K_PACKAGE)
+                    val label = item.getString(EdgeBarContract.K_LABEL)
+                    val mode = item.getString(EdgeBarContract.K_LAUNCH_MODE) ?: EdgeBarContract.MODE_STANDARD
+                    if (id != null && pkg != null && label != null) edgeEntries += EdgeBarEntry(id, pkg, label, mode)
+                }
+            }
+        }
+        _edgeBarEntries.value = edgeEntries.distinctBy { it.packageName }.take(EdgeBarContract.MAX_ENTRIES)
+        _edgeBarEnabled.value = edgeEnabled
+        _edgeBarGestureConfig.value = conns.values.firstNotNullOfOrNull { it.edgeBarGestureConfig }?.let { Bundle(it) } ?: Bundle()
     }
 
     @Volatile private var preview = false

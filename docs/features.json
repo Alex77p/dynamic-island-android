@@ -199,6 +199,22 @@
       ]
     },
     {
+      "id": "edgebar",
+      "icon": "▏",
+      "name": "Edge Bar",
+      "package": "com.ajit.dynamicisland.module.edgebar",
+      "version": "1.0.0",
+      "apk": "Island-Module-EdgeBar",
+      "summary": "A standalone app launcher panel managed from the Dynamic Island Modules tab. Select up to 12 apps, enable the host-owned edge handle and choose a default launch mode.",
+      "links": [
+        "Choose apps",
+        "Enable Edge Bar"
+      ],
+      "permissions": [
+        "None"
+      ]
+    },
+    {
       "id": "automation",
       "icon": "🔗",
       "name": "Automation Bridge",

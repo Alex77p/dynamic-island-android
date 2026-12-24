@@ -7,11 +7,12 @@ plugins {
 }
 
 // Published through JitPack so modules can live in their own repos:
-//   maven("https://jitpack.io") + implementation("com.github.ajitpal.dynamic-island-android:module-sdk:v2.0.0")
-group = "com.github.ajitpal.dynamic-island-android"
-version = "2.3.0"
+//   maven("https://jitpack.io") + implementation("com.github.Alex77p.dynamic-island-android:module-sdk:v2.4.0")
+group = "com.github.Alex77p.dynamic-island-android"
+version = "2.4.0"
 
 android {
+    testOptions { unitTests.isIncludeAndroidResources = true }
     namespace = "com.ajit.dynamicisland.sdk"
     compileSdk = 35
     defaultConfig {
@@ -28,6 +29,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.17")
     testImplementation("org.json:json:20260719")
 }
 
@@ -52,7 +54,7 @@ dokka {
         includes.from("Module.md")
         sourceLink {
             localDirectory.set(file("src/main/java"))
-            remoteUrl("https://github.com/ajitpal/dynamic-island-android/tree/main/module-sdk/src/main/java")
+            remoteUrl("https://github.com/Alex77p/dynamic-island-android/tree/main/module-sdk/src/main/java")
         }
     }
 }

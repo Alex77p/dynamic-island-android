@@ -20,7 +20,7 @@
             </intent-filter>
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Hindi and Hinglish speech-to-text on your phone for Meeting Notes, on phones whose Android has no offline Hindi. Uses Meta's Omnilingual ASR; audio and text never leave the phone." />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <!-- Meeting Notes (and other first-party apps) bind here; callers are checked by signing key. -->

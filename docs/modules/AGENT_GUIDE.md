@@ -1,12 +1,12 @@
 # Building a Dynamic Island module with an AI coding agent
 
 **For the agent:** you are helping a developer turn an idea into a module for
-[Dynamic Island for Android](https://github.com/ajitpal/dynamic-island-android), then get it listed.
+[Dynamic Island for Android](https://github.com/Alex77p/dynamic-island-android), then get it listed.
 Work through the steps in order. Each step ends with a check you must run before moving on.
 Ask the developer only for what you can't decide yourself (their idea, their name, their GitHub repo, a password for their key).
 
 **For the developer:** open an empty folder in your agent (Claude Code, Codex, Copilot…) and say:
-> Build a Dynamic Island module that <your idea>. Follow https://github.com/ajitpal/dynamic-island-android/blob/main/docs/modules/AGENT_GUIDE.md
+> Build a Dynamic Island module that <your idea>. Follow https://github.com/Alex77p/dynamic-island-android/blob/main/docs/modules/AGENT_GUIDE.md
 
 ---
 
@@ -26,7 +26,7 @@ Ask the developer only for what you can't decide yourself (their idea, their nam
 ## 1. Start from the template
 
 ```bash
-git clone --depth 1 https://github.com/ajitpal/dynamic-island-android.git /tmp/di
+git clone --depth 1 https://github.com/Alex77p/dynamic-island-android.git /tmp/di
 cp -r /tmp/di/templates/module-template/. ./
 git init
 ```
@@ -36,7 +36,7 @@ Then rename the example:
 - Move `module/src/main/java/com/example/islandmodule/` to the new package path and update `package` lines.
 - `module/src/main/res/values/strings.xml`: app name (start with "Island · "), description, developer name.
 
-**Check:** `./gradlew assembleDebug` succeeds (JDK 17). If the SDK can't be resolved, use the newest tag from https://jitpack.io/#ajitpal/dynamic-island-android in `module/build.gradle.kts`.
+**Check:** `./gradlew assembleDebug` succeeds (JDK 17). If the SDK can't be resolved, use the newest tag from https://jitpack.io/#Alex77p/dynamic-island-android in `module/build.gradle.kts`.
 
 ## 2. Build the idea
 
@@ -57,7 +57,7 @@ Then rename the example:
 3. Tap its shortcuts and check its card and tile.
 
 During development the SDK only talks to the official, release-signed Dynamic Island. To test with a debug build of the island, add
-`<meta-data android:name="com.ajit.dynamicisland.module.TRUST_ANY_HOST" android:value="true"/>` to the module service and **remove it before release** (the review checks).
+the module service metadata `com.ajit.dynamicisland.module.HOST_PACKAGE` to the debug host application ID and sign the debug host and module with the same debug certificate. Omit the override in release builds so production package and certificate verification remains enforced.
 
 ## 4. Sign it with the developer's own key
 
@@ -92,7 +92,7 @@ The template's `Release` workflow builds, signs, prints the certificate digest i
 
 ## 6. Submit it for listing
 
-1. Fork https://github.com/ajitpal/dynamic-island-android and create a branch.
+1. Fork https://github.com/Alex77p/dynamic-island-android and create a branch.
 2. Add `catalog/modules/<id>.json` (copy `templates/module-template/catalog-entry.example.json`). Rules (schema: `catalog/schema.json`):
    - `id`: lowercase, same as the file name. `package`: exactly the app's applicationId.
    - `apkUrl`: the direct link to the signed APK of this version. `download`: the releases page.

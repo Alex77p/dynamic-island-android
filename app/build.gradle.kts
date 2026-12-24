@@ -40,6 +40,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep the physical-test build alongside the production app; never require uninstalling it.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

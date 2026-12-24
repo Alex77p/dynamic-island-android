@@ -55,22 +55,24 @@ class SettingsTab(private val a: AppCompatActivity, private val hig: Hig) : Tab 
         help.add(hig.nav("Diagnostics", R.drawable.ic_info, Hig.Tile.GRAY) { open(PageActivity.DIAGNOSTICS) })
 
         val about = hig.section(dynamic, "About",
-            "v${a.packageManager.getPackageInfo(a.packageName, 0).versionName} · Open source (MIT) · Android 12+ phones with a punch-hole or notch")
+            "v${a.packageManager.getPackageInfo(a.packageName, 0).versionName} · Independent mod · Open source (MIT) · Android 12+")
         // Like iPhone Settings → General → Software Update. Updates come from the optional Updater module,
         // so this app keeps no internet permission.
         val updater = com.ajit.dynamicisland.core.modules.ModuleRegistry.modules.value.firstOrNull { it.pkg == UPDATER_PKG }
         about.add(hig.nav("Software Update", R.drawable.ic_download, Hig.Tile.GRAY,
             value = when { updater == null -> "Get Updater"; !updater.approved -> "Off"; else -> null }) {
             when {
-                updater == null -> web("https://github.com/ajitpal/dynamic-island-android/releases/latest")
+                updater == null -> web("https://github.com/Alex77p/dynamic-island-android/releases/latest")
                 !updater.approved -> a.startActivity(Intent(a, MainActivity::class.java)
                     .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_MODULES).putExtra(MainActivity.EXTRA_MODULE, UPDATER_PKG))
                 else -> com.ajit.dynamicisland.core.modules.ModuleRegistry.openModule(a, updater)
             }
         })
-        about.add(hig.nav("Privacy", R.drawable.ic_shield, Hig.Tile.BLUE) { web("https://github.com/ajitpal/dynamic-island-android/blob/main/PRIVACY.md") })
-        about.add(hig.nav("What's new", R.drawable.ic_stack, Hig.Tile.PINK) { web("https://ajitpal.github.io/dynamic-island-android/changelog.html") })
-        about.add(hig.nav("Source code and help", R.drawable.ic_code, Hig.Tile.BLACK) { web("https://github.com/ajitpal/dynamic-island-android") })
+        about.add(hig.nav("Developer", R.drawable.ic_info, Hig.Tile.GRAY, value = "Alex sefer · @Alex77p") { web("https://github.com/Alex77p") })
+        about.add(hig.nav("Instagram", R.drawable.ic_info, Hig.Tile.PINK, value = "@v_ayush.000_exe") { web("https://www.instagram.com/v_ayush.000_exe/") })
+        about.add(hig.nav("Privacy", R.drawable.ic_shield, Hig.Tile.BLUE) { web("https://github.com/Alex77p/dynamic-island-android/blob/main/PRIVACY.md") })
+        about.add(hig.nav("What's new", R.drawable.ic_stack, Hig.Tile.PINK) { web("https://github.com/Alex77p/dynamic-island-android/releases/latest") })
+        about.add(hig.nav("Source code and help", R.drawable.ic_code, Hig.Tile.BLACK) { web("https://github.com/Alex77p/dynamic-island-android") })
     }
 
     private fun appsValue(): String {
