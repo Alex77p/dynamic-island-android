@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.4 (24 Dec 2026): Edge Bar, music customization and Battery
+- **Standalone Edge Bar:** an optional app-launcher panel integrated through the host-owned edge handle, with up to 12 chosen apps, gesture and appearance controls, and configurable launch modes.
+- **Music customization:** expanded media artwork, blurred album-art backgrounds, animated visual effects, spinning artwork, seek controls, layout options and synchronized lyrics, with optional LRCLIB lookup.
+- **Standalone Battery module:** live battery and charging telemetry, configurable charge alerts, low-battery Battery Saver reminders, and optional reversible brightness and screen-timeout adjustments.
+- These modules are optional. Android special access is requested only for the Battery settings that need it.
+
 ## 2.4.3 (23 Dec 2026): Visual effects and spring controls
 - **Notification edge lighting:** optional animated border pulses for new activities, with activity-colour, rainbow or custom colour modes and an adjustable duration.
 - **Blurred media artwork:** optional Android 12+ hardware-rendered album-art backdrop behind expanded playback controls, with a dark scrim for legibility.
