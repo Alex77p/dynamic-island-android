@@ -80,8 +80,8 @@ class EdgeBarGestureController(
         PixelFormat.TRANSLUCENT
     ).apply {
         gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        // Keep the touch target safely inside the display, away from the system-back edge.
-        x = dp(12)
+        // Keep the touch target at least 32 dp inside the display edge, away from the usual system-back start zone.
+        x = dp(32)
         title = "DynamicIslandEdgeBarHandle"
     }
 
