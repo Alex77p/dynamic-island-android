@@ -84,6 +84,58 @@ class MainActivity : AppCompatActivity() {
         behavior.addView(button("Default launch mode") { chooseLaunchMode() }, matchWrap().apply { topMargin = dp(12) })
 
         behavior.addView(button("Configure per-app launch modes") { configurePerAppModes() }, matchWrap().apply { topMargin = dp(8) })
+        val appearance = section("Handle appearance")
+        val preview = EdgeHandlePreviewView(this).apply {
+            contentDescription = "Live preview of the edge handle appearance"
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        appearance.addView(preview, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(250)
+        ).apply { bottomMargin = dp(12) })
+        val appearancePrefs = EdgeBarAppearancePrefs(this)
+        appearance.addView(button("Handle side · ${appearancePrefs.panelSide}") {
+            val labels = arrayOf("Right", "Left", "Both")
+            val values = arrayOf(EdgeBarAppearancePrefs.SIDE_RIGHT, EdgeBarAppearancePrefs.SIDE_LEFT, EdgeBarAppearancePrefs.SIDE_BOTH)
+            MaterialAlertDialogBuilder(this).setTitle("Handle side")
+                .setSingleChoiceItems(labels, values.indexOf(appearancePrefs.panelSide).coerceAtLeast(0)) { dialog, which ->
+                    appearancePrefs.panelSide = values[which]
+                    render()
+                    dialog.dismiss()
+                }.setNegativeButton("Cancel", null).show()
+        }, matchWrap())
+        addAppearanceSlider(appearance, "Handle height", appearancePrefs.handleHeight, 48, 520, "dp") { appearancePrefs.handleHeight = it; preview.refreshPreview() }
+        addAppearanceSlider(appearance, "Touch-zone width", appearancePrefs.handleWidth, 5, 50, "dp") { appearancePrefs.handleWidth = it; preview.refreshPreview() }
+        addAppearanceSlider(appearance, "Pill thickness", appearancePrefs.pillWidth, 1, 10, "") { appearancePrefs.pillWidth = it; preview.refreshPreview() }
+        addAppearanceSlider(appearance, "Opacity", appearancePrefs.panelOpacity, 0, 100, "%") { appearancePrefs.panelOpacity = it; preview.refreshPreview() }
+        addAppearanceSlider(appearance, "Vertical position", (appearancePrefs.handleYFraction * 100).toInt(), 5, 95, "%") { appearancePrefs.handleYFraction = it / 100f; preview.refreshPreview() }
+        appearance.addView(button("Pill style · ${appearancePrefs.pillStyle}") {
+            val labels = arrayOf("Rounded", "Arc", "Glow", "Minimal", "Capsule")
+            val values = arrayOf("rounded", "arc", "glow", "minimal", "capsule")
+            MaterialAlertDialogBuilder(this).setTitle("Pill style")
+                .setSingleChoiceItems(labels, values.indexOf(appearancePrefs.pillStyle).coerceAtLeast(0)) { dialog, which ->
+                    appearancePrefs.pillStyle = values[which]
+                    render()
+                    dialog.dismiss()
+                }.setNegativeButton("Cancel", null).show()
+        }, matchWrap().apply { topMargin = dp(8) })
+        appearance.addView(button("Pill color · ${appearancePrefs.pillColor}") {
+            val labels = arrayOf("White", "Blue", "Cyan", "Purple", "Green", "Amber")
+            val values = arrayOf("#FFFFFFFF", "#FF60A5FA", "#FF22D3EE", "#FFA78BFA", "#FF4ADE80", "#FFFBBF24")
+            MaterialAlertDialogBuilder(this).setTitle("Pill color")
+                .setItems(labels) { _, which ->
+                    appearancePrefs.pillColor = values[which]
+                    render()
+                }.show()
+        }, matchWrap().apply { topMargin = dp(8) })
+        appearance.addView(SwitchCompat(this).apply {
+            text = "Show pill"
+            isChecked = appearancePrefs.showPill
+            setOnCheckedChangeListener { _, checked ->
+                appearancePrefs.showPill = checked
+                preview.refreshPreview()
+            }
+        }, matchWrap().apply { topMargin = dp(8) })
+
         val gestures = section("Gesture lab")
         val gestureConfig = EdgeBarPrefs.gestureConfig(this)
         gestures.addView(SwitchCompat(this).apply {
@@ -246,6 +298,28 @@ class MainActivity : AppCompatActivity() {
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) { EdgeBarModule.refresh(this@MainActivity) }
+            })
+        }
+        parent.addView(slider, matchWrap())
+    }
+
+    private fun addAppearanceSlider(
+        parent: LinearLayout, label: String, value: Int, min: Int, max: Int, unit: String,
+        onChanged: (Int) -> Unit
+    ) {
+        val caption = text("$label · $value $unit", 13f, 0xFFADB6C5.toInt(), false)
+        parent.addView(caption, matchWrap().apply { topMargin = dp(12) })
+        val slider = SeekBar(this).apply {
+            this.max = max - min
+            progress = value.coerceIn(min, max) - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val actual = min + progress
+                    caption.text = "$label · $actual $unit"
+                    if (fromUser) onChanged(actual)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         }
         parent.addView(slider, matchWrap())
