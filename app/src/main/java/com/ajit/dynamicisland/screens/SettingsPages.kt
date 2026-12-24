@@ -362,6 +362,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             addView(progress, LinearLayout.LayoutParams(-1, dp(18)))
             addView(times, LinearLayout.LayoutParams(-1, -2))
         }
+        var updateDemo: () -> Unit = {}
 
         val controls = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -383,6 +384,9 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             updateDemo()
         }
         val play = makeControl("Ⅱ", "Toggle demo playback") {
+            playing = !playing
+        }
+        play.setOnClickListener {
             playing = !playing
             play.text = if (playing) "Ⅱ" else "▶"
         }
@@ -406,7 +410,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             ellipsize = android.text.TextUtils.TruncateAt.END
             includeFontPadding = false
         }
-        fun updateDemo() {
+        updateDemo = {
             val track = tracks[trackIndex]
             title.text = track.title
             artist.text = track.artist
