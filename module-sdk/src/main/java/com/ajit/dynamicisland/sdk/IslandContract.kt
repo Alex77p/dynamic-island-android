@@ -9,6 +9,7 @@ object IslandContract {
     const val API_VERSION = 3
 
     const val HOST_PACKAGE = "com.ajit.dynamicisland"
+    const val DEBUG_HOST_PACKAGE = "com.ajit.dynamicisland.debug"
     /** Intent action a module's service must declare. */
     const val ACTION_MODULE = "com.ajit.dynamicisland.action.MODULE"
     /** Permission the host defines with protectionLevel="signature|knownSigner" (approved developers). */
