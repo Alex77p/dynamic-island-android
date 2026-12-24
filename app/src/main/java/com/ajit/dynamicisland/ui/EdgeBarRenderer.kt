@@ -241,18 +241,7 @@ class EdgeBarRenderer(context: Context) {
         try {
             when (entry.launchMode) {
                 EdgeBarContract.MODE_WINDOWED, EdgeBarContract.MODE_WIDE -> {
-                    val freeform = app.packageManager.hasSystemFeature(
-                        android.content.pm.PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT
-                    )
-                    if (freeform) {
-                        val bounds = launchBounds(entry.launchMode)
-                        val options = android.app.ActivityOptions.makeBasic()
-                            .setLaunchBounds(bounds).toBundle()
-                        app.startActivity(intent, options)
-                    } else {
-                        Log.w(TAG, "Freeform window management is not advertised by this device")
-                        app.startActivity(intent)
-                    }
+                    launchFreeform(intent, launchBounds(entry.launchMode))
                 }
                 EdgeBarContract.MODE_SPLIT_SCREEN -> {
                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
@@ -269,6 +258,32 @@ class EdgeBarRenderer(context: Context) {
             }
         }
         hide()
+    }
+
+    /**
+     * Requests Android's freeform windowing mode using the same compatibility technique used
+     * by Smart Dock. setLaunchWindowingMode is a hidden framework API, so reflection may be
+     * blocked by Android's hidden-API policy on some OS builds. Failure is contained and the
+     * caller retries a normal launch; no hidden-API exemption or privileged permission is used.
+     */
+    private fun launchFreeform(
+        intent: android.content.Intent,
+        bounds: android.graphics.Rect
+    ) {
+        val options = android.app.ActivityOptions.makeBasic()
+            .setLaunchBounds(bounds)
+        try {
+            val method = android.app.ActivityOptions::class.java.getMethod(
+                "setLaunchWindowingMode",
+                Int::class.javaPrimitiveType
+            )
+            // WindowConfiguration.WINDOWING_MODE_FREEFORM is a hidden constant with value 5.
+            method.invoke(options, 5)
+            app.startActivity(intent, options.toBundle())
+        } catch (error: Exception) {
+            Log.w(TAG, "Freeform launch request was rejected; retrying Standard", error)
+            app.startActivity(intent)
+        }
     }
 
     private fun launchBounds(mode: String): android.graphics.Rect {
