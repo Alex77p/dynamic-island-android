@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:label="Battery"
+        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+        <service
+            android:name=".BatteryModule"
+            android:exported="true"
+            android:label="Battery">
+            <intent-filter>
+                <action android:name="com.ajit.dynamicisland.action.MODULE" />
+            </intent-filter>
+            <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
+                android:value="Battery status, charging telemetry, temperature, voltage, current and capacity details." />
+            <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY"
+                android:value=".MainActivity" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER"
+                android:value="Alex sefer" />
+            <meta-data android:name="com.ajit.dynamicisland.module.HOST_PACKAGE"
+                android:value="${hostPackage}" />
+        </service>
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:permission="com.ajit.dynamicisland.permission.HOST"
+            android:label="Battery"
+            android:excludeFromRecents="false" />
+    </application>
+</manifest>
