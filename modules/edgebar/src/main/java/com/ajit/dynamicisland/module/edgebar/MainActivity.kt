@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -82,6 +83,41 @@ class MainActivity : AppCompatActivity() {
         behavior.addView(modeSummary)
         behavior.addView(button("Default launch mode") { chooseLaunchMode() }, matchWrap().apply { topMargin = dp(12) })
 
+        behavior.addView(button("Configure per-app launch modes") { configurePerAppModes() }, matchWrap().apply { topMargin = dp(8) })
+        val gestures = section("Gesture lab")
+        val gestureConfig = EdgeBarPrefs.gestureConfig(this)
+        gestures.addView(SwitchCompat(this).apply {
+            text = "Enable gesture handle"
+            isChecked = gestureConfig.getBoolean(EdgeBarContract.G_ENABLED, true)
+            setOnCheckedChangeListener { _, checked -> saveGestureBoolean(EdgeBarContract.G_ENABLED, checked) }
+        }, matchWrap().apply { topMargin = dp(8) })
+        gestures.addView(button("Choose active edge") {
+            chooseGestureValue("Handle placement", arrayOf("Right edge", "Left edge", "Both edges"),
+                arrayOf(EdgeBarContract.SIDE_RIGHT, EdgeBarContract.SIDE_LEFT, EdgeBarContract.SIDE_BOTH), EdgeBarContract.G_SIDE)
+        }, matchWrap().apply { topMargin = dp(8) })
+        addSlider(gestures, "Swipe distance", gestureConfig.getInt(EdgeBarContract.G_SWIPE_DISTANCE, 44), 24, 120, "dp", EdgeBarContract.G_SWIPE_DISTANCE)
+        addSlider(gestures, "Maximum swipe duration", gestureConfig.getInt(EdgeBarContract.G_MAX_DURATION, 900), 250, 1500, "ms", EdgeBarContract.G_MAX_DURATION)
+        addSlider(gestures, "Direction strictness", (gestureConfig.getFloat(EdgeBarContract.G_ANGLE_RATIO, 1.25f) * 100).toInt(), 100, 250, "x100", EdgeBarContract.G_ANGLE_RATIO)
+        addSlider(gestures, "Edge inset", gestureConfig.getInt(EdgeBarContract.G_EDGE_INSET, 32), 8, 64, "dp", EdgeBarContract.G_EDGE_INSET)
+        addSlider(gestures, "Handle hit-target width", gestureConfig.getInt(EdgeBarContract.G_HANDLE_SIZE, 48), 40, 72, "dp", EdgeBarContract.G_HANDLE_SIZE)
+        gestures.addView(button("Customize tap action") {
+            chooseGestureValue("Tap action", arrayOf("Toggle panel", "Open panel", "Do nothing"),
+                arrayOf(EdgeBarContract.ACTION_TOGGLE, EdgeBarContract.ACTION_OPEN, EdgeBarContract.ACTION_NONE), EdgeBarContract.G_TAP_ACTION)
+        }, matchWrap().apply { topMargin = dp(8) })
+        gestures.addView(button("Customize inward swipe") {
+            chooseGestureValue("Inward swipe", arrayOf("Open panel", "Toggle panel", "Do nothing"),
+                arrayOf(EdgeBarContract.ACTION_OPEN, EdgeBarContract.ACTION_TOGGLE, EdgeBarContract.ACTION_NONE), EdgeBarContract.G_INWARD_ACTION)
+        }, matchWrap().apply { topMargin = dp(8) })
+        gestures.addView(button("Customize outward swipe") {
+            chooseGestureValue("Outward swipe", arrayOf("Dismiss panel", "Toggle panel", "Do nothing"),
+                arrayOf(EdgeBarContract.ACTION_DISMISS, EdgeBarContract.ACTION_TOGGLE, EdgeBarContract.ACTION_NONE), EdgeBarContract.G_OUTWARD_ACTION)
+        }, matchWrap().apply { topMargin = dp(8) })
+        gestures.addView(SwitchCompat(this).apply {
+            text = "Haptic feedback"
+            isChecked = gestureConfig.getBoolean(EdgeBarContract.G_HAPTICS, false)
+            setOnCheckedChangeListener { _, checked -> saveGestureBoolean(EdgeBarContract.G_HAPTICS, checked) }
+        }, matchWrap().apply { topMargin = dp(8) })
+
         content.addView(text(
             "Privacy & compatibility", 17f, 0xFFF4F6FA.toInt(), true
         ).apply { setPadding(dp(2), dp(22), 0, dp(8)) })
@@ -146,6 +182,63 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+
+    private fun addSlider(parent: LinearLayout, label: String, value: Int, min: Int, max: Int, unit: String, key: String) {
+        val caption = text(label + " · " + value + " " + unit, 13f, 0xFFADB6C5.toInt(), false)
+        parent.addView(caption, matchWrap().apply { topMargin = dp(12) })
+        val slider = SeekBar(this).apply {
+            this.max = max - min
+            progress = value.coerceIn(min, max) - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val actual = min + progress
+                    caption.text = label + " · " + actual + " " + unit
+                    if (fromUser) {
+                        if (key == EdgeBarContract.G_ANGLE_RATIO) EdgeBarPrefs.setGestureFloat(this@MainActivity, key, actual / 100f)
+                        else EdgeBarPrefs.setGestureInt(this@MainActivity, key, actual)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { EdgeBarModule.refresh(this@MainActivity) }
+            })
+        }
+        parent.addView(slider, matchWrap())
+    }
+
+    private fun saveGestureBoolean(key: String, value: Boolean) {
+        EdgeBarPrefs.setGestureBoolean(this, key, value)
+        EdgeBarModule.refresh(this)
+    }
+
+    private fun chooseGestureValue(title: String, labels: Array<String>, values: Array<String>, key: String) {
+        val current = EdgeBarPrefs.gestureConfig(this).getString(key, values.first())
+        MaterialAlertDialogBuilder(this).setTitle(title).setSingleChoiceItems(labels, values.indexOf(current).coerceAtLeast(0)) { dialog, which ->
+            EdgeBarPrefs.setGestureString(this, key, values[which])
+            EdgeBarModule.refresh(this)
+            render()
+            dialog.dismiss()
+        }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun configurePerAppModes() {
+        val apps = appItems
+        if (apps.isEmpty()) return
+        MaterialAlertDialogBuilder(this).setTitle("Choose an app")
+            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
+                val selected = apps[index]
+                val modes = arrayOf("Standard", "Windowed", "Wide", "Split-screen", "Last Used")
+                val values = arrayOf(EdgeBarContract.MODE_STANDARD, EdgeBarContract.MODE_WINDOWED,
+                    EdgeBarContract.MODE_WIDE, EdgeBarContract.MODE_SPLIT_SCREEN, EdgeBarContract.MODE_LAST_USED)
+                val current = values.indexOf(EdgeBarPrefs.appLaunchMode(this, selected.packageName)).coerceAtLeast(0)
+                MaterialAlertDialogBuilder(this).setTitle("Choose launch mode")
+                    .setSingleChoiceItems(modes, current) { dialog, which ->
+                        EdgeBarPrefs.setAppLaunchMode(this, selected.packageName, values[which])
+                        EdgeBarModule.refresh(this)
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private data class AppItem(val packageName: String, val label: String)
