@@ -183,6 +183,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         var positionMs = 42_000L
         var playing = true
         fun durationMs() = tracks[trackIndex].third
+        var refreshPreview: () -> Unit = {}
         val alignment = when (prefs.mediaControlAlignment) {
             "START" -> android.view.Gravity.START
             "END" -> android.view.Gravity.END
@@ -320,7 +321,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             val seconds = (ms / 1000).coerceAtLeast(0)
             return "%d:%02d".format(seconds / 60, seconds % 60)
         }
-        fun refreshPreview() {
+        refreshPreview = {
             title.text = tracks[trackIndex].first
             artist.text = tracks[trackIndex].second
             progress.progress = (positionMs * 1000 / durationMs()).toInt()
