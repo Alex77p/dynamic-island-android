@@ -32,15 +32,15 @@ This is an implementation-in-progress, not a completed Phase 4 release. CI and o
 ## User experience
 
 1. Install Edge Bar from Modules → Get more and explicitly approve/enable it.
-2. Open its settings to choose enabled edge, activation sensitivity, panel width, theme behavior, selected shortcuts, and app launch behavior.
-3. Trigger the panel using a host-mediated edge gesture only if the host can recognize it without breaking Android system navigation. Provide a visible in-app preview and a tool/tile fallback regardless.
-4. The host renders a native panel using the user's theme; tapping an entry invokes a validated module action or launches an explicitly selected installed app using its configured launch mode.
+2. Open its settings to select up to 12 launchable apps, reorder favorites, choose a global launch mode and per-app overrides, and configure the host-owned gesture preferences.
+3. Trigger the panel using the host-owned handle when enabled. Gesture compatibility testing is deferred; the host renderer and app-launch behavior are validated separately.
+4. The host renders a translucent native panel with resolved app icons and labels; tapping an entry launches an explicitly selected installed app using its configured launch mode.
 5. Disabling or removing the module immediately removes its edge-bar contribution and stops its background work.
 
 ## Scope for the first release
 
 - Separate Android application under `modules/edgebar`, using the current module SDK.
-- Settings/preview Activity, module service, app/shortcut model, persistence, and tests.
+- Settings Activity, module service, selected-app model, ordered favorites, persistence, and tests.
 - Host/SDK contract for a bounded list of declarative edge-bar entries and validated action callbacks.
 - Host-side gesture and rendering integration, gated behind an explicit opt-in and off by default.
 - App picker limited to user-selected launch targets; no broad package enumeration.
@@ -120,7 +120,7 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 - The transparent 48 dp touch target is inset 32 dp from the physical right edge; only a narrow pill is visible, leaving the usual system-back start zone unobstructed.
 - Tap toggles the panel; an inward horizontal swipe opens it; an outward swipe dismisses it.
 - The handle is non-focusable and does not consume Android Back. The existing host renderer remains non-touchable; the handle is the only touch target in this milestone.
-- The gesture test is explicitly opt-in through the debug preview screen. Production default remains disabled until a user-facing setting is delivered.
+- Gesture options are exposed in the module settings. Gesture-engine refinement and physical gesture validation are paused; no OEM compatibility claim is made.
 - The handle is attached only while the gesture preference is enabled and at least one validated Edge Bar entry is available.
 - System navigation behavior varies by OEM and navigation mode; test both gesture and three-button navigation before making compatibility claims.
 
@@ -136,16 +136,43 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 - Added Robolectric contract tests for valid payloads, unsupported versions/modes, malformed/duplicate targets and entry limits.
 - This milestone does **not** render a panel or activate edge gestures. Host rendering and interaction are Milestone 4.2/4.3.
 
-1. Extend the SDK with a narrowly scoped, versioned edge-bar contract and host-side validation, including constrained launch-mode requests.
-2. Add host rendering/gesture support behind a default-off feature flag.
-3. Build the standalone `modules/edgebar` app, app picker, launch-mode editor, persistence, and catalogue entry.
-4. Add tests, documentation, CI/security checks, and signed APK packaging.
-5. Validate gesture and launch-mode behavior on physical devices before enabling catalogue distribution.
+### Milestone 4.4 — App launcher and launch modes
+
+**Implemented in the Phase 4 branch; physical launch-mode validation remains.**
+
+- Select up to 12 launchable apps without `QUERY_ALL_PACKAGES`.
+- Resolve icons and labels in the host at render time and re-check launchability before opening.
+- Support Standard, Windowed, Wide, half-width Split-screen tile and Last Used, with Standard fallback.
+- Allow a global default and per-app launch-mode overrides.
+
+### Milestone 4.5 — Favorites and configuration
+
+**Implemented in the Phase 4 branch; device persistence verification remains.**
+
+- Persist the selected favorites and their display order; migrate the earlier set-based preference format deterministically.
+- Provide controls to move favorites to the top, up, down or bottom.
+- Persist enabled state, global mode and per-app overrides locally.
+
+### Milestone 4.7 — Reliability and validation
+
+**Automated preference and SDK contract tests are included; full integration validation remains.**
+
+- Test preference defaults, ordered favorites, legacy migration and per-app mode precedence.
+- Verify module reconnect/service restart, repeated open/close, stale app handling, accessibility, performance and lifecycle cleanup on-device.
+- Gesture refinement and navigation-conflict testing are explicitly deferred.
+
+### Milestone 4.8 — Packaging and release
+
+**Pending.**
+
+- Produce signed production host and Edge Bar APKs using the project's release key after device validation.
+- Verify signatures, package IDs, catalogue metadata, privacy/permission declarations and branding links.
+- Keep the PR draft until the final review and explicit merge/release decision.
 
 ## Explicit non-goals
 
 - Replacing Android's system Back/Home/Recents gestures.
 - A module-owned persistent overlay or accessibility service.
 - Broad app-drawer replacement or unrestricted package enumeration.
-- Hidden window-management APIs, privileged device settings, or forced unsupported window modes.
+- Hidden-API exemptions, privileged device settings, or forced unsupported window modes.
 - Requiring root, Shizuku, ADB, or privileged system APIs.
