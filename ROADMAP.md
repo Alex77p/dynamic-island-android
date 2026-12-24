@@ -38,5 +38,5 @@ Want to build a module? Read **[docs/MODULES.md](docs/MODULES.md)**.
 
 - ✅ **Edge Bar (Redmi A3x / Android 16):** user-confirmed working, including all app-launching modes and existing settings. The existing live preview is already working and will be retained.
 - ✅ **Battery module:** user-confirmed working on device.
-- ✅ **Music customization:** user-confirmed working on device; mark its device validation complete.
+- ✅ **Music customization (video-confirmed):** user-confirmed working on device. The supplied screen recording shows the live preview and the Media Player customization controls: control alignment, layer order, ambient album wave, wavy progress scrubber, spinning vinyl cover, one-line karaoke lyrics, blurred album-art background, full-cover background, album-blur equalizer, and sizing controls. Mark device validation complete; preserve the working implementation.
 - 🔧 **Edge Bar horizontal positioning:** add a user-adjustable horizontal placement control while preserving the existing live preview. Persist the selected value across app restarts and display-configuration changes, clamp placement to safe display bounds, and keep touch/gesture hit areas aligned with the rendered handle. This is a targeted enhancement; do not rebuild the working Edge Bar or alter its launch modes.
