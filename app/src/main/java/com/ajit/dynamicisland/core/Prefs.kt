@@ -78,6 +78,7 @@ class Prefs(context: Context) {
     val blurMediaArt get() = b(BLUR_MEDIA_ART, false)
     val fullCoverAlbumArt get() = b(FULL_COVER_ALBUM_ART, false)
     val mediaBlurEqualizer get() = b(MEDIA_BLUR_EQUALIZER, false)
+    val ambientAlbumWave get() = b(AMBIENT_ALBUM_WAVE, false)
     val mediaWaveAnimation get() = b(MEDIA_WAVE_ANIMATION, true)
     val spinningAlbumArt get() = b(SPINNING_ALBUM_ART, false)
     val wavyProgressBar get() = b(WAVY_PROGRESS_BAR, true)
@@ -102,7 +103,7 @@ class Prefs(context: Context) {
     fun resetLook() = sp.edit().remove(WIDTH_SCALE).remove(HEIGHT_SCALE).remove(ROUNDNESS)
         .remove(ISLAND_COLOR).remove(THEME).remove(HOLE_ADJUST).remove(ANIM_SPEED).remove(OPACITY).remove(OUTLINE).remove(OFFSET_X).remove(OFFSET_Y)
         .remove(EDGE_LIGHTING).remove(EDGE_COLOR_MODE).remove(EDGE_CUSTOM_COLOR).remove(EDGE_DURATION)
-        .remove(BLUR_MEDIA_ART).remove(FULL_COVER_ALBUM_ART).remove(MEDIA_BLUR_EQUALIZER)
+        .remove(BLUR_MEDIA_ART).remove(FULL_COVER_ALBUM_ART).remove(MEDIA_BLUR_EQUALIZER).remove(AMBIENT_ALBUM_WAVE)
         .remove(MEDIA_WAVE_ANIMATION).remove(SPINNING_ALBUM_ART).remove(WAVY_PROGRESS_BAR)
         .remove(SHOW_MEDIA_LYRICS).remove(ONLINE_LYRICS).remove(MEDIA_CONTROL_ALIGNMENT)
         .remove(MEDIA_LAYERS_ORDER).remove(MEDIA_CONTROLS_SCALE).remove(MEDIA_LYRICS_SCALE)
@@ -206,6 +207,7 @@ class Prefs(context: Context) {
         const val BLUR_MEDIA_ART = "blur_media_art"
         const val FULL_COVER_ALBUM_ART = "full_cover_album_art"
         const val MEDIA_BLUR_EQUALIZER = "media_blur_equalizer"
+        const val AMBIENT_ALBUM_WAVE = "ambient_album_wave"
         const val MEDIA_WAVE_ANIMATION = "media_wave_animation"
         const val SPINNING_ALBUM_ART = "spinning_album_art"
         const val WAVY_PROGRESS_BAR = "wavy_progress_bar"
