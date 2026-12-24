@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.WindowInsets
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -12,7 +13,7 @@ import com.ajit.dynamicisland.service.IslandAccessibilityService
 
 /**
  * Debug-variant-only visual test surface. It displays the host renderer with the host app's
- * own icon/label; it does not enable gestures, launch other apps, or alter production settings.
+ * own icon/label. Gesture testing is opt-in and changes only this debug app's local preference.
  */
 class EdgeBarPreviewActivity : Activity() {
     private lateinit var status: TextView
@@ -22,14 +23,24 @@ class EdgeBarPreviewActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(24, 32, 24, 24)
+            val density = resources.displayMetrics.density
+            val horizontal = (24 * density).toInt()
+            val baseTop = (24 * density).toInt()
+            val bottom = (24 * density).toInt()
+            setPadding(horizontal, baseTop, horizontal, bottom)
+            setOnApplyWindowInsetsListener { view, insets ->
+                val topInset = insets.getInsets(WindowInsets.Type.statusBars()).top
+                val bottomInset = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                view.setPadding(horizontal, baseTop + topInset, horizontal, bottom + bottomInset)
+                insets
+            }
         }
         content.addView(TextView(this).apply {
             text = "Edge Bar · Renderer Preview"
             textSize = 22f
         }, params())
         content.addView(TextView(this).apply {
-            text = "Debug build only. This previews the host-owned panel using this app's icon and label. The panel is intentionally non-touchable; gesture testing comes in milestone 4.3."
+            text = "Debug build only. This previews the host-owned panel using this app's icon and label. Enable the separate gesture test to attach an inset handle; tap to toggle, swipe inward to open, and swipe outward to dismiss."
             textSize = 14f
             setPadding(0, 16, 0, 20)
         }, params())
