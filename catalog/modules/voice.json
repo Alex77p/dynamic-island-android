@@ -4,7 +4,7 @@
   "icon": "🎙",
   "package": "com.ajit.dynamicisland.module.voice",
   "summary": "Record meetings or import audio; on-device English, Hindi and Hinglish transcripts, AI notes and questions.",
-  "developer": "Ajit Kumar Pal",
+  "developer": "Alex sefer",
   "firstParty": true,
   "repo": "https://github.com/Alex77p/dynamic-island-android/tree/main/modules/voice",
   "download": "https://github.com/Alex77p/dynamic-island-android/releases/latest",
