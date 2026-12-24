@@ -221,7 +221,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
     private fun mediaSection(a: IslandActivity, coverAndTitle: View): View {
         val c = a.media!!
         val hasArt = a.image != null && !host.hideContent(a)
-        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt)
+        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt || prefs.ambientAlbumWave)
         val mediaFg = if (artBackground) Color.WHITE else pal.fg
         val mediaSecondary = if (artBackground) 0xFFDADADA.toInt() else pal.fg3
         val alignment = when (prefs.mediaControlAlignment) {
@@ -327,8 +327,60 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
                 }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(View(ctx).apply { setBackgroundColor(0xB8000000.toInt()) },
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                if (prefs.ambientAlbumWave) {
+                    addView(AmbientAlbumWaveView(ctx, a.accent),
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                }
             }
             addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /** Lightweight album-reactive wave overlay; animation exists only while the media card is attached. */
+    private inner class AmbientAlbumWaveView(context: Context, private val accent: Int) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = dp(2).toFloat()
+        }
+        private var phase = 0f
+        private val animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 4200L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                phase = it.animatedValue as Float
+                invalidate()
+            }
+        }
+        init {
+            alpha = 0.72f
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { if (!animator.isStarted) animator.start() }
+                override fun onViewDetachedFromWindow(v: View) { animator.cancel() }
+            })
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            if (width <= 0 || height <= 0) return
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.color = accent
+            for (row in 0..2) {
+                val path = android.graphics.Path()
+                val base = h * (0.57f + row * 0.105f)
+                val amplitude = dp(5 + row * 2).toFloat()
+                path.moveTo(0f, base)
+                var x = 0f
+                while (x <= w) {
+                    val angle = (x / w * Math.PI * 2.4 + phase + row * 1.15).toFloat()
+                    val y = base + kotlin.math.sin(angle) * amplitude
+                    path.lineTo(x, y)
+                    x += dp(3).coerceAtLeast(1).toFloat()
+                }
+                paint.alpha = 150 - row * 32
+                canvas.drawPath(path, paint)
+            }
         }
     }
 
