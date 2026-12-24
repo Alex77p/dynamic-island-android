@@ -55,7 +55,7 @@ class SettingsTab(private val a: AppCompatActivity, private val hig: Hig) : Tab 
         help.add(hig.nav("Diagnostics", R.drawable.ic_info, Hig.Tile.GRAY) { open(PageActivity.DIAGNOSTICS) })
 
         val about = hig.section(dynamic, "About",
-            "v${a.packageManager.getPackageInfo(a.packageName, 0).versionName} · Open source (MIT) · Android 12+ phones with a punch-hole or notch")
+            "v${a.packageManager.getPackageInfo(a.packageName, 0).versionName} · Independent mod · Open source (MIT) · Android 12+")
         // Like iPhone Settings → General → Software Update. Updates come from the optional Updater module,
         // so this app keeps no internet permission.
         val updater = com.ajit.dynamicisland.core.modules.ModuleRegistry.modules.value.firstOrNull { it.pkg == UPDATER_PKG }
