@@ -16,6 +16,19 @@ Use the existing first-party module SDK and keep all cross-app rendering inside 
 
 This is required by the current module security model: modules supply cards/tools/tiles and cannot draw UI in the island or use the prohibited overlay permission. A standalone module that independently draws a persistent edge overlay would violate that model.
 
+## Implementation update — standalone module foundation
+
+The first independent module scaffold is now present on the Phase 4 branch:
+
+- `modules/edgebar` is a separate Android application with its own package, service, private preferences, and settings Activity.
+- The Activity is declared only as the module's settings destination. It has no MAIN/LAUNCHER intent filter and is opened through the host's Modules tab.
+- The module picker queries launcher activities only and caps the selected list at 12 entries; it does not request QUERY_ALL_PACKAGES.
+- The settings screen persists the enabled state, selected packages, and default launch mode locally.
+- The SDK payload now carries an explicit enabled bit. The host aggregates that state and owns the gesture handle and panel.
+- The host renderer now makes the panel touchable only while shown and re-resolves the selected package at tap time before launching it. Wide bounds and split-screen are best-effort requests; unsupported cases fall back to Standard. Windowed and Last Used remain fallback modes pending capability-aware implementation.
+
+This is an implementation-in-progress, not a completed Phase 4 release. CI and on-device validation are still required. Per-app launch overrides, sorting/reordering, themes, icon customization, robust mode capability detection, and broader gesture/navigation testing remain future work.
+
 ## User experience
 
 1. Install Edge Bar from Modules → Get more and explicitly approve/enable it.
