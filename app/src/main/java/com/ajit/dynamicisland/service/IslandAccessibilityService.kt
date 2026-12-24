@@ -73,7 +73,7 @@ class IslandAccessibilityService : AccessibilityService() {
         when (key) {
             Prefs.ISLAND_ON -> applyOnOff()
             Prefs.HARDWARE_KEYS_ENABLED, Prefs.HARDWARE_KEYS_CODE -> updateKeyFiltering()
-            EDGE_BAR_GESTURES_ENABLED -> edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
+            EDGE_BAR_GESTURES_ENABLED -> edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false) || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
             Prefs.NOTE -> {}
             else -> overlay?.onSettingsChanged()
         }
@@ -94,7 +94,7 @@ class IslandAccessibilityService : AccessibilityService() {
             )
         }
         edgeBarGestureController?.setAvailable(entries.isNotEmpty())
-        edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
+        edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false) || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
     }
 
     private fun applyOnOff() {
@@ -136,6 +136,10 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { entries ->
                 edgeBarRenderer?.submit(entries)
                 edgeBarGestureController?.setAvailable(entries.isNotEmpty())
+                edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false) || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
+            } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
+                edgeBarGestureController?.setEnabled(enabled || prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
             } }
             s.launch {
                 combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
