@@ -74,7 +74,8 @@ island.setEdgeBar(
             label = "Browser",
             launchMode = EdgeBarContract.MODE_STANDARD,
         ),
-    )
+    ),
+    enabled = true,
 )
 
 // Remove this module's contribution when disabled or when the user clears it.
