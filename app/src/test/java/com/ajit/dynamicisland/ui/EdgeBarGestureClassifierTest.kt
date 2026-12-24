@@ -70,6 +70,17 @@ class EdgeBarGestureClassifierTest {
         )
     }
 
+    @Test fun fastFlickMustAgreeWithDisplacementDirection() {
+        assertEquals(
+            EdgeBarGesture.NONE,
+            EdgeBarGestureClassifier.classify(
+                dx = -24f, dy = 2f, velocityX = 1800f, elapsedMs = 90L,
+                density = 2f, touchSlopPx = 8f, minimumFlingVelocityPxPerSecond = 1000f,
+                settings = defaults, fromRight = true
+            )
+        )
+    }
+
     private fun classify(
         dx: Float,
         dy: Float,

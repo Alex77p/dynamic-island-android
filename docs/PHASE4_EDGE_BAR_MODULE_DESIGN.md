@@ -165,11 +165,11 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 
 ### Milestone 4.8 — Packaging and release
 
-**Pending.**
+**Source/package audit and CI are the Phase 4 exit gates; physical validation and production release packaging are deferred to Maturing.**
 
-- Produce signed production host and Edge Bar APKs using the project's release key after device validation.
-- Verify signatures, package IDs, catalogue metadata, privacy/permission declarations and branding links.
-- Keep the PR draft until the final review and explicit merge/release decision.
+- Confirm independent host/module application IDs, module metadata, catalogue entries, privacy/permission declarations and branding links.
+- Keep the PR draft and unmerged through Phase 4 review.
+- Produce and verify signed production APKs in the Maturing/release workstream after device validation and explicit release authorization.
 
 ## Explicit non-goals
 
