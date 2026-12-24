@@ -31,13 +31,16 @@
             <meta-data
                 android:name="com.ajit.dynamicisland.module.DEVELOPER"
                 android:value="Alex sefer" />
+            <meta-data
+                android:name="com.ajit.dynamicisland.module.HOST_PACKAGE"
+                android:value="${hostPackage}" />
         </service>
 
         <!-- Opened from the approved module card in Dynamic Island's Modules tab. No launcher intent. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:permission="com.ajit.dynamicisland.permission.HOST"
+            android:permission="${hostPermission}"
             android:label="Edge Bar"
             android:excludeFromRecents="false" />
     </application>
