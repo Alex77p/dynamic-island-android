@@ -38,7 +38,7 @@ object EdgeBarPrefs {
         val p = prefs(context)
         val savedOrder = p.getString(KEY_PACKAGE_ORDER, null)
         if (savedOrder != null) {
-            return savedOrder.split('\\n').filter { it.isNotBlank() }.distinct()
+            return savedOrder.split('\n').filter { it.isNotBlank() }.distinct()
         }
         return p.getStringSet(KEY_PACKAGES, emptySet()).orEmpty().sorted()
     }
@@ -48,7 +48,7 @@ object EdgeBarPrefs {
     fun setPackages(context: Context, packages: Collection<String>) {
         val ordered = packages.filter { it.isNotBlank() }.distinct().take(EdgeBarContract.MAX_ENTRIES)
         prefs(context).edit()
-            .putString(KEY_PACKAGE_ORDER, ordered.joinToString("\\n"))
+            .putString(KEY_PACKAGE_ORDER, ordered.joinToString("\n"))
             .remove(KEY_PACKAGES)
             .apply()
     }
