@@ -18,7 +18,7 @@ Dynamic Island grows as a **small core app plus optional add-on modules**. Each 
 | 5d. Scanner | 2.3 | **Scanner** module: QR codes and barcodes (ZXing, on the phone) shown in the island with the right buttons (open link, join Wi-Fi, pay with UPI, call, email, add contact, search a product), and documents to one PDF (automatic page corners you can drag, perspective straightening, Color / Grayscale / Black & White), scan history, no ML Kit and no internet | ✅ shipped (2.3.0) |
 
 | 6. Requests & visual effects | 2.4 | **Info pill** when idle (time, battery, date, next alarm, unread, network; choose each side of the camera) and **pop-up width and text size**, from [issue #1](https://github.com/ajitpal/dynamic-island-android/issues/1); fixes for flicker, the stuck REC timer and the island shifting sideways, and a thinner pill, from issues [#2](https://github.com/ajitpal/dynamic-island-android/issues/2), [#3](https://github.com/ajitpal/dynamic-island-android/issues/3) and [#5](https://github.com/ajitpal/dynamic-island-android/issues/5) | ✅ shipped (2.4.0, fixes in 2.4.1 and 2.4.2) |
-| 6b. Edge Bar, media and battery | 2.4.4 | **Standalone Edge Bar** with host-owned gesture handle and configurable app launching; **music customization** with expanded artwork, visual effects, seeking and synchronized lyrics; **Battery** module with charging telemetry, alerts and optional reversible system-setting adjustments | ✅ merged to main; device validation in Maturing |
+| 6b. Edge Bar, media and battery | 2.4.4 | **Standalone Edge Bar** with host-owned gesture handle and configurable app launching; **music customization** with expanded artwork, visual effects, seeking and synchronized lyrics; **Battery** module with charging telemetry, alerts and optional reversible system-setting adjustments | ✅ merged to main; Edge Bar, Battery and music customization device-validated; horizontal-position enhancement tracked in Maturing |
 
 **Not planned: IzzyOnDroid.** Its inclusion policy rejects apps written with generative AI tools and apps that integrate LLMs, and Dynamic Island is openly built with Claude. Install from GitHub Releases, keep up to date with the Updater module, or use Obtainium.
 
@@ -32,3 +32,11 @@ Dynamic Island grows as a **small core app plus optional add-on modules**. Each 
 **Why one Meeting Notes module instead of a separate "AI Engine" + "Recorder" pair (as first planned)?** Streaming raw microphone audio between two apps adds latency, battery cost and a privacy surface for no gain while there is only one model. The shared AI Engine arrives in Phase 4, when a language model for summaries makes sharing worthwhile.
 
 Want to build a module? Read **[docs/MODULES.md](docs/MODULES.md)**.
+
+
+## Maturing — device validation and follow-up
+
+- ✅ **Edge Bar (Redmi A3x / Android 16):** user-confirmed working, including all app-launching modes and existing settings. The existing live preview is already working and will be retained.
+- ✅ **Battery module:** user-confirmed working on device.
+- ✅ **Music customization:** user-confirmed working on device; mark its device validation complete.
+- 🔧 **Edge Bar horizontal positioning:** add a user-adjustable horizontal placement control while preserving the existing live preview. Persist the selected value across app restarts and display-configuration changes, clamp placement to safe display bounds, and keep touch/gesture hit areas aligned with the rendered handle. This is a targeted enhancement; do not rebuild the working Edge Bar or alter its launch modes.
