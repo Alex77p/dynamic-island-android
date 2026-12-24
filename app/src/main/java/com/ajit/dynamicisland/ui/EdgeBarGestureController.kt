@@ -39,28 +39,24 @@ class EdgeBarGestureController(
     private var downAt = 0L
 
     private val handle = FrameLayout(serviceContext).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(0xB82A303A.toInt())
-            cornerRadius = dp(8).toFloat()
-            setStroke(dp(1), 0x40FFFFFF)
-        }
+        // The transparent hit region is at least 48 dp wide; only the centered pill is visible.
         elevation = dp(8).toFloat()
         contentDescription = "Edge Bar handle. Tap to toggle or swipe inward to open."
         isClickable = true
+        setOnClickListener { onToggle() }
         setOnTouchListener { _, event -> onTouch(event) }
         addView(View(serviceContext).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(Color.WHITE)
-                cornerRadius = dp(2).toFloat()
+                setColor(0xD9FFFFFF.toInt())
+                cornerRadius = dp(3).toFloat()
             }
-        }, FrameLayout.LayoutParams(dp(3), dp(26), Gravity.CENTER))
+        }, FrameLayout.LayoutParams(dp(4), dp(28), Gravity.CENTER))
     }
 
     private val params = WindowManager.LayoutParams(
-        dp(18),
-        dp(76),
+        dp(48),
+        dp(80),
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -119,9 +115,8 @@ class EdgeBarGestureController(
                 when {
                     horizontalSwipe && dx < 0f -> onToggle()
                     horizontalSwipe && dx > 0f -> onDismiss()
-                    abs(dx) < dp(16) && abs(dy) < dp(16) && elapsed <= 900L -> onToggle()
+                    abs(dx) < dp(16) && abs(dy) < dp(16) && elapsed <= 900L -> handle.performClick()
                 }
-                handle.performClick()
                 return true
             }
             MotionEvent.ACTION_CANCEL -> return true
