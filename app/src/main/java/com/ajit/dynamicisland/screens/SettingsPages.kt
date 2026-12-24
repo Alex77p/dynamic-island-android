@@ -459,7 +459,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             duration = 12_000L
             repeatCount = android.animation.ValueAnimator.INFINITE
             interpolator = android.view.animation.LinearInterpolator()
-            addUpdateListener { artGlyph.rotation = it.animatedValue as Float }
+            addUpdateListener { art.rotation = it.animatedValue as Float }
         }
         val waveAnimator = android.animation.ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
             duration = 4_200L
@@ -554,6 +554,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 prefs.sp.unregisterOnSharedPreferenceChangeListener(preferenceListener)
                 handler.removeCallbacks(ticker)
                 spinAnimator.cancel()
+                art.rotation = 0f
                 waveAnimator.cancel()
                 equalizerAnimator.cancel()
             }
