@@ -35,7 +35,7 @@ class EdgeBarGestureClassifierTest {
 
     @Test fun swipeDistanceIsUserConfigurable() {
         val tuned = defaults.copy(swipeDistanceDp = 70)
-        assertEquals(EdgeBarGesture.NONE, EdgeBarGestureClassifier.classify(-100f, 0f, 200L, 1f, tuned, true))
+        assertEquals(EdgeBarGesture.NONE, EdgeBarGestureClassifier.classify(-60f, 0f, 200L, 1f, tuned, true))
         assertEquals(EdgeBarGesture.OPEN, EdgeBarGestureClassifier.classify(-80f, 0f, 200L, 1f, tuned, true))
     }
 
