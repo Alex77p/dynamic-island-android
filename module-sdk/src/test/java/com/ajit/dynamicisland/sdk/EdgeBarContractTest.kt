@@ -55,6 +55,30 @@ class EdgeBarContractTest {
         assertNull(EdgeBarContract.validate(malformed))
     }
 
+    @Test fun clampsAndNormalizesAppearanceValues() {
+        val payload = EdgeBarPayload.create(
+            listOf(EdgeBarEntry("mail", "com.example.mail", "Mail")),
+            enabled = true,
+            gestureConfig = Bundle().apply {
+                putInt(EdgeBarContract.G_HANDLE_HEIGHT_DP, 9999)
+                putInt(EdgeBarContract.G_HANDLE_WIDTH_DP, 2)
+                putInt(EdgeBarContract.G_PILL_WIDTH, 99)
+                putString(EdgeBarContract.G_PILL_COLOR, "not-a-color")
+                putInt(EdgeBarContract.G_OPACITY, -1)
+                putString(EdgeBarContract.G_PILL_STYLE, "unknown")
+                putFloat(EdgeBarContract.G_Y_FRACTION, 4f)
+            }
+        )
+        val config = EdgeBarContract.validate(payload)!!.getBundle(EdgeBarContract.K_GESTURE)!!
+        assertEquals(520, config.getInt(EdgeBarContract.G_HANDLE_HEIGHT_DP))
+        assertEquals(5, config.getInt(EdgeBarContract.G_HANDLE_WIDTH_DP))
+        assertEquals(10, config.getInt(EdgeBarContract.G_PILL_WIDTH))
+        assertEquals("#FFFFFFFF", config.getString(EdgeBarContract.G_PILL_COLOR))
+        assertEquals(0, config.getInt(EdgeBarContract.G_OPACITY))
+        assertEquals("rounded", config.getString(EdgeBarContract.G_PILL_STYLE))
+        assertEquals(0.95f, config.getFloat(EdgeBarContract.G_Y_FRACTION), 0.001f)
+    }
+
     @Test fun rejectsPayloadsOverEntryLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             EdgeBarPayload.create((0..EdgeBarContract.MAX_ENTRIES).map {

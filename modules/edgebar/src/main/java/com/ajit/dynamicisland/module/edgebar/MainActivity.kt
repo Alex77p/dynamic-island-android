@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this).setTitle("Handle side")
                 .setSingleChoiceItems(labels, values.indexOf(appearancePrefs.panelSide).coerceAtLeast(0)) { dialog, which ->
                     appearancePrefs.panelSide = values[which]
+                    EdgeBarModule.refresh(this)
                     render()
                     dialog.dismiss()
                 }.setNegativeButton("Cancel", null).show()

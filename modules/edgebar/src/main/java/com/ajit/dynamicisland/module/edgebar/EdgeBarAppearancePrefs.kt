@@ -62,7 +62,7 @@ class EdgeBarAppearancePrefs(context: Context) {
         const val PILL_STYLE_ARC = "arc"
         private val PILL_STYLES = setOf("rounded", "arc", "glow", "minimal", "capsule")
 
-        private const val KEY_SIDE = "appearance_side"
+        private const val KEY_SIDE = "gesture_side"
         private const val KEY_HANDLE_HEIGHT = "appearance_handle_height"
         private const val KEY_HANDLE_WIDTH = "handle_size"
         private const val KEY_PILL_WIDTH = "appearance_pill_width"
