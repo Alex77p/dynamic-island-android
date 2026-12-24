@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
             "Privacy & compatibility", 17f, 0xFFF4F6FA.toInt(), true
         ).apply { setPadding(dp(2), dp(22), 0, dp(8)) })
         content.addView(text(
-            "Edge Bar does not request overlay, accessibility, notification, or all-apps permissions. The Dynamic Island host owns rendering and gestures. Wide bounds and split-screen are best-effort Android requests. Windowed and Last Used currently fall back to Standard; unsupported requests also fall back to Standard.",
+            "Edge Bar does not request overlay, accessibility, notification, or all-apps permissions. The Dynamic Island host owns rendering and gestures. Windowed and Wide request Android freeform bounds; Split-screen requests an adjacent task. Android and the target app can reject or ignore these requests. Non-resizable apps may still open full-screen unless the OS allows forced resizing. Last Used is not implemented yet.",
             13f, 0xFF9EA8B8.toInt(), false
         ))
         updateSummaries()
