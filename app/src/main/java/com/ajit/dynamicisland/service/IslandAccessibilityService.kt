@@ -137,7 +137,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 edgeBarGestureController?.setAvailable(entries.isNotEmpty())
             } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
-                edgeBarGestureController?.setEnabled(enabled || prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
+                edgeBarGestureController?.setEnabled(enabled)
             } }
             s.launch {
                 combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
