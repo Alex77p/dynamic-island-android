@@ -200,6 +200,12 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 64_000L to "♪ We can start another day"
             ))
         )
+        val coverPalettes = listOf(
+            intArrayOf(0xFF403B83.toInt(), 0xFF9C477E.toInt(), 0xFFE39A58.toInt()),
+            intArrayOf(0xFF075985.toInt(), 0xFF0F766E.toInt(), 0xFF9CC5A1.toInt()),
+            intArrayOf(0xFF7C2D12.toInt(), 0xFFBE6B4B.toInt(), 0xFFF0C27B.toInt())
+        )
+        val coverGlyphs = listOf("♫", "≈", "✦")
         var trackIndex = 0
         var positionMs = 42_000L
         var playing = true
@@ -412,6 +418,10 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         }
         updateDemo = {
             val track = tracks[trackIndex]
+            artBackdrop.background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, coverPalettes[trackIndex]
+            ).apply { cornerRadius = dp(14).toFloat() }
+            artGlyph.text = coverGlyphs[trackIndex]
             title.text = track.title
             artist.text = track.artist
             progress.fraction = positionMs.toFloat() / durationMs().coerceAtLeast(1L)
@@ -500,7 +510,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             ambientWave.visibility = if (prefs.ambientAlbumWave) View.VISIBLE else View.GONE
             equalizer.visibility = if (prefs.mediaBlurEqualizer) View.VISIBLE else View.GONE
             artBackdrop.setRenderEffect(
-                if (android.os.Build.VERSION.SDK_INT >= 31 && prefs.blurMediaArt)
+                if (android.os.Build.VERSION.SDK_INT >= 31 && (prefs.blurMediaArt || prefs.mediaBlurEqualizer))
                     android.graphics.RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), android.graphics.Shader.TileMode.CLAMP)
                 else null
             )
