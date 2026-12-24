@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -77,6 +78,7 @@ class EdgeBarGestureController(
     private val onDismiss: () -> Unit
 ) {
     private val serviceContext = context
+    private val tag = "EdgeBarGestureController"
     private val wm = serviceContext.getSystemService(WindowManager::class.java)
     private val density = serviceContext.resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -90,26 +92,31 @@ class EdgeBarGestureController(
 
     fun setEnabled(value: Boolean) {
         enabled = value
+        Log.d(tag, "setEnabled=$value")
         refreshAttachment()
     }
 
     fun setAvailable(value: Boolean) {
         available = value
+        Log.d(tag, "setAvailable=$value")
         refreshAttachment()
     }
 
     fun setConfig(bundle: Bundle?) {
         settings = EdgeBarGestureSettings.from(bundle)
+        Log.d(tag, "setConfig enabled=${settings.enabled} side=${settings.side} insetDp=${settings.edgeInsetDp} widthDp=${settings.handleSizeDp}")
         refreshAttachment()
     }
 
     fun detach() {
-        handles.values.forEach { runCatching { wm.removeView(it.view) } }
+        Log.d(tag, "detach handles=${handles.size}")
+        handles.values.forEach { runCatching { wm.removeView(it.view) }.onFailure { error -> Log.w(tag, "removeView failed", error) } }
         handles.clear()
     }
 
     private fun refreshAttachment() {
         val shouldAttach = enabled && available && settings.enabled
+        Log.d(tag, "refresh shouldAttach=$shouldAttach hostEnabled=$enabled appsAvailable=$available gestureEnabled=${settings.enabled} side=${settings.side}")
         val wantedSides = when (settings.side) {
             C.SIDE_LEFT -> setOf(false)
             C.SIDE_BOTH -> setOf(false, true)
@@ -129,7 +136,9 @@ class EdgeBarGestureController(
                 try {
                     wm.addView(handle.view, handle.params)
                     handles[fromRight] = handle
-                } catch (_: Exception) {
+                    Log.i(tag, "handle attached side=${if (fromRight) "right" else "left"}")
+                } catch (error: Exception) {
+                    Log.e(tag, "handle attach failed side=${if (fromRight) "right" else "left"}", error)
                     // Accessibility overlay can be unavailable during service teardown; a later
                     // settings/module update retries attachment without crashing the service.
                 }
