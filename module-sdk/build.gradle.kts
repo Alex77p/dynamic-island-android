@@ -54,7 +54,7 @@ dokka {
         includes.from("Module.md")
         sourceLink {
             localDirectory.set(file("src/main/java"))
-            remoteUrl("https://github.com/ajitpal/dynamic-island-android/tree/main/module-sdk/src/main/java")
+            remoteUrl("https://github.com/Alex77p/dynamic-island-android/tree/main/module-sdk/src/main/java")
         }
     }
 }
