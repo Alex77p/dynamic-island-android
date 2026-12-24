@@ -1,0 +1,14 @@
+{
+  "id": "battery",
+  "name": "Battery",
+  "icon": "▰",
+  "package": "com.ajit.dynamicisland.module.battery",
+  "summary": "Battery status, charging telemetry, temperature, voltage, current and capacity details.",
+  "developer": "Alex sefer",
+  "firstParty": true,
+  "repo": "https://github.com/Alex77p/dynamic-island-android/tree/main/modules/battery",
+  "download": "https://github.com/Alex77p/dynamic-island-android/releases/latest",
+  "certSha256": "12178c6a653dd8e19c2414b0f4375270706820c14b0fc42bc5137c44d5416501",
+  "permissions": [],
+  "privacy": "Reads Android battery broadcasts and BatteryManager properties locally. Does not request internet, overlay, notification, accessibility or broad package permissions."
+}
