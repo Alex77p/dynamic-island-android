@@ -155,6 +155,9 @@ class EdgeBarRenderer(context: Context) {
         if (entries.isEmpty()) hide()
     }
 
+    /** Toggle visibility in response to the host-owned handle. */
+    fun toggle() { if (shown) hide() else show() }
+
     /** Called by the gesture controller in milestone 4.3. */
     fun show() {
         if (!attached || shown || entries.isEmpty()) return
