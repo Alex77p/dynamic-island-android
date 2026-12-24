@@ -142,7 +142,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 }.setNegativeButton("Cancel", null).show()
         })
 
-        media.add(hig.note("Live preview", "Change the controls below while this preview stays visible. Demo playback is isolated from your real music session."))
+        media.add(hig.row("Live preview", subtitle = "Change the controls below while this preview stays visible. Demo playback never controls your real music session."))
         media.add(buildMusicPreview())
         sw(media, "Ambient album wave", Prefs.AMBIENT_ALBUM_WAVE, false, "Animated wave overlay on expanded album artwork")
 
@@ -406,12 +406,6 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             ellipsize = android.text.TextUtils.TruncateAt.END
             includeFontPadding = false
         }
-        val layers = linkedMapOf(
-            "COVER_AND_TITLE" to coverAndTitle,
-            "SLIDER" to timeline,
-            "CONTROLS" to controls,
-            "LYRICS" to lyrics
-        )
         fun updateDemo() {
             val track = tracks[trackIndex]
             title.text = track.title
@@ -421,6 +415,12 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             remaining.text = "-${format(durationMs() - positionMs)}"
             lyrics.text = track.lyrics.lastOrNull { it.first <= positionMs }?.second ?: track.lyrics.first().second
         }
+        val layers = linkedMapOf(
+            "COVER_AND_TITLE" to coverAndTitle,
+            "SLIDER" to timeline,
+            "CONTROLS" to controls,
+            "LYRICS" to lyrics
+        )
         progress.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN,
