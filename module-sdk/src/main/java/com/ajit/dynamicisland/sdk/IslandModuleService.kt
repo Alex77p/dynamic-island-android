@@ -55,8 +55,8 @@ abstract class IslandModuleService : Service() {
             try { host?.removeTile() } catch (e: Exception) { Log.w(TAG, "removeTile failed", e) }
         }
         /** API 3: publish explicitly selected app entries for host-owned Edge Bar rendering. */
-        override fun setEdgeBar(entries: List<EdgeBarEntry>) {
-            try { host?.setEdgeBar(EdgeBarPayload.create(entries)) }
+        override fun setEdgeBar(entries: List<EdgeBarEntry>, enabled: Boolean) {
+            try { host?.setEdgeBar(EdgeBarPayload.create(entries, enabled)) }
             catch (e: Exception) { Log.w(TAG, "Edge Bar update rejected", e) }
         }
         /** API 3: remove this module's Edge Bar contribution. */
@@ -149,7 +149,7 @@ interface IslandClient {
     fun postTile(tile: IslandTile)
     fun removeTile()
     /** API 3: publish a bounded list of explicitly selected apps. */
-    fun setEdgeBar(entries: List<EdgeBarEntry>)
+    fun setEdgeBar(entries: List<EdgeBarEntry>, enabled: Boolean = true)
     /** API 3: remove this module's Edge Bar contribution. */
     fun clearEdgeBar()
 }
