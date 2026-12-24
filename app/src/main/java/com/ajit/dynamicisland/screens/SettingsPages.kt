@@ -517,8 +517,14 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             syncAnimator(waveAnimator, prefs.ambientAlbumWave)
             syncAnimator(equalizerAnimator, prefs.mediaBlurEqualizer)
         }
-        val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            applyPreferences()
+        val previewPreferenceKeys = setOf(
+            Prefs.BLUR_MEDIA_ART, Prefs.FULL_COVER_ALBUM_ART, Prefs.MEDIA_BLUR_EQUALIZER,
+            Prefs.AMBIENT_ALBUM_WAVE, Prefs.SPINNING_ALBUM_ART, Prefs.WAVY_PROGRESS_BAR,
+            Prefs.SHOW_MEDIA_LYRICS, Prefs.MEDIA_CONTROL_ALIGNMENT, Prefs.MEDIA_LAYERS_ORDER,
+            Prefs.MEDIA_CONTROLS_SCALE, Prefs.MEDIA_LYRICS_SCALE
+        )
+        val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key in previewPreferenceKeys) applyPreferences()
         }
         card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
