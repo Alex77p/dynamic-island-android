@@ -227,32 +227,41 @@ class EdgeBarRenderer(context: Context) {
         runCatching { wm.updateViewLayout(root, params) }
     }
 
-    /** Re-resolve the package at tap time; only the selected package is ever launched. */
+    /**
+     * Windowed and Wide use Android's public launch-bounds API. Android honors bounds only
+     * when freeform window management is available and the target activity can participate.
+     * Split-screen uses LAUNCH_ADJACENT and remains conditional on Android's task state.
+     * Hidden ActivityTaskManager APIs are deliberately not reflected into by this app.
+     */
     private fun launch(entry: EdgeBarEntry) {
-        val intent = try { app.packageManager.getLaunchIntentForPackage(entry.packageName) } catch (_: Exception) { null }
+        val intent = try { app.packageManager.getLaunchIntentForPackage(entry.packageName) }
+            catch (_: Exception) { null }
         if (intent == null) { hide(); return }
         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             when (entry.launchMode) {
-                EdgeBarContract.MODE_SPLIT_SCREEN ->
+                EdgeBarContract.MODE_WINDOWED, EdgeBarContract.MODE_WIDE -> {
+                    val freeform = app.packageManager.hasSystemFeature(
+                        android.content.pm.PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT
+                    )
+                    if (freeform) {
+                        val bounds = launchBounds(entry.launchMode)
+                        val options = android.app.ActivityOptions.makeBasic()
+                            .setLaunchBounds(bounds).toBundle()
+                        app.startActivity(intent, options)
+                    } else {
+                        Log.w(TAG, "Freeform window management is not advertised by this device")
+                        app.startActivity(intent)
+                    }
+                }
+                EdgeBarContract.MODE_SPLIT_SCREEN -> {
                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                else -> Unit
-            }
-            if (entry.launchMode == EdgeBarContract.MODE_WIDE) {
-                val bounds = android.graphics.Rect(
-                    (wm.maximumWindowMetrics.bounds.width() * 0.08f).toInt(),
-                    (wm.maximumWindowMetrics.bounds.height() * 0.08f).toInt(),
-                    (wm.maximumWindowMetrics.bounds.width() * 0.92f).toInt(),
-                    (wm.maximumWindowMetrics.bounds.height() * 0.92f).toInt()
-                )
-                val options = android.app.ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
-                app.startActivity(intent, options)
-            } else {
-                app.startActivity(intent)
+                    app.startActivity(intent)
+                }
+                else -> app.startActivity(intent)
             }
         } catch (error: Exception) {
-            // Freeform/windowed and Last Used are best-effort until Android exposes a
-            // reliable public capability/confirmation API. Standard remains universal.
+            Log.w(TAG, "Requested launch mode failed; retrying Standard", error)
             val fallback = app.packageManager.getLaunchIntentForPackage(entry.packageName)
             if (fallback != null) {
                 fallback.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -262,6 +271,16 @@ class EdgeBarRenderer(context: Context) {
         hide()
     }
 
+    private fun launchBounds(mode: String): android.graphics.Rect {
+        val bounds = wm.maximumWindowMetrics.bounds
+        val widthFraction = if (mode == EdgeBarContract.MODE_WINDOWED) 0.76f else 0.92f
+        val heightFraction = if (mode == EdgeBarContract.MODE_WINDOWED) 0.72f else 0.88f
+        val width = (bounds.width() * widthFraction).toInt().coerceAtMost(bounds.width())
+        val height = (bounds.height() * heightFraction).toInt().coerceAtMost(bounds.height())
+        val left = bounds.left + (bounds.width() - width) / 2
+        val top = bounds.top + (bounds.height() - height) / 2
+        return android.graphics.Rect(left, top, left + width, top + height)
+    }
     private fun reducedMotion(): Boolean =
         !android.animation.ValueAnimator.areAnimatorsEnabled() ||
             runCatching {
