@@ -21,8 +21,8 @@ The SDK is published through JitPack, so your module can live in its own reposit
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement { repositories { google(); mavenCentral(); maven("https://jitpack.io") } }
-// module/build.gradle.kts (use the newest tag from https://jitpack.io/#ajitpal/dynamic-island-android)
-implementation("com.github.ajitpal.dynamic-island-android:module-sdk:v2.0.0")
+// module/build.gradle.kts (use the newest tag from https://jitpack.io/#Alex77p/dynamic-island-android)
+implementation("com.github.Alex77p.dynamic-island-android:module-sdk:v2.0.0")
 ```
 Inside this repository, first-party modules use `implementation(project(":module-sdk"))`.
 
