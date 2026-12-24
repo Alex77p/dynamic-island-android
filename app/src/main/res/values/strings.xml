@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Dynamic Island</string>
+    <string name="app_name">Dynamic Island · Alex77p</string>
     <string name="accessibility_desc">Draws the Dynamic Island around your front camera and shows live activities (music, calls, timers, messages, downloads). It listens for which app is on screen so it can hide that app\'s own activity. If you explicitly enable hardware-key remapping, it also filters only the selected volume key. It does not read or collect screen content.</string>
     <string name="shortcut_inbox">Inbox</string>
     <string name="perm_host_label">Dynamic Island app</string>
-    <string name="perm_host_desc">Identifies the genuine Dynamic Island app to its add-on modules.</string>
+    <string name="perm_host_desc">Identifies the standalone Dynamic Island · Alex77p app to its add-on modules.</string>
 </resources>
