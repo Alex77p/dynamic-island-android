@@ -90,6 +90,15 @@ object EdgeBarPrefs {
             putString(EdgeBarContract.G_INWARD_ACTION, p.getString(KEY_INWARD_ACTION, EdgeBarContract.ACTION_OPEN))
             putString(EdgeBarContract.G_OUTWARD_ACTION, p.getString(KEY_OUTWARD_ACTION, EdgeBarContract.ACTION_DISMISS))
             putBoolean(EdgeBarContract.G_HAPTICS, p.getBoolean(KEY_HAPTICS, false))
+            val appearance = EdgeBarAppearancePrefs(context)
+            putInt(EdgeBarContract.G_HANDLE_HEIGHT_DP, appearance.handleHeight)
+            putInt(EdgeBarContract.G_HANDLE_WIDTH_DP, appearance.handleWidth)
+            putInt(EdgeBarContract.G_PILL_WIDTH, appearance.pillWidth)
+            putString(EdgeBarContract.G_PILL_COLOR, appearance.pillColor)
+            putInt(EdgeBarContract.G_OPACITY, appearance.panelOpacity)
+            putString(EdgeBarContract.G_PILL_STYLE, appearance.pillStyle)
+            putBoolean(EdgeBarContract.G_SHOW_PILL, appearance.showPill)
+            putFloat(EdgeBarContract.G_Y_FRACTION, appearance.handleYFraction)
         }
     }
 

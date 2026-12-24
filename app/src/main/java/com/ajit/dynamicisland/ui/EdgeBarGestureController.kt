@@ -1,5 +1,9 @@
 package com.ajit.dynamicisland.ui
 
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -27,7 +31,15 @@ internal data class EdgeBarGestureSettings(
     val tapAction: String = C.ACTION_TOGGLE,
     val inwardAction: String = C.ACTION_OPEN,
     val outwardAction: String = C.ACTION_DISMISS,
-    val haptics: Boolean = false
+    val haptics: Boolean = false,
+    val handleHeightDp: Int = 180,
+    val handleWidthDp: Int = 18,
+    val pillWidth: Int = 4,
+    val pillColor: String = "#FFFFFFFF",
+    val pillOpacity: Int = 100,
+    val pillStyle: String = "rounded",
+    val showPill: Boolean = true,
+    val yFraction: Float = 0.5f
 ) {
     companion object {
         fun from(bundle: Bundle?): EdgeBarGestureSettings {
@@ -43,7 +55,15 @@ internal data class EdgeBarGestureSettings(
                 tapAction = bundle.getString(C.G_TAP_ACTION, C.ACTION_TOGGLE).takeIf { it in setOf(C.ACTION_NONE, C.ACTION_OPEN, C.ACTION_TOGGLE) } ?: C.ACTION_TOGGLE,
                 inwardAction = bundle.getString(C.G_INWARD_ACTION, C.ACTION_OPEN).takeIf { it in setOf(C.ACTION_NONE, C.ACTION_OPEN, C.ACTION_TOGGLE) } ?: C.ACTION_OPEN,
                 outwardAction = bundle.getString(C.G_OUTWARD_ACTION, C.ACTION_DISMISS).takeIf { it in setOf(C.ACTION_NONE, C.ACTION_DISMISS, C.ACTION_TOGGLE) } ?: C.ACTION_DISMISS,
-                haptics = bundle.getBoolean(C.G_HAPTICS, false)
+                haptics = bundle.getBoolean(C.G_HAPTICS, false),
+                handleHeightDp = bundle.getInt(C.G_HANDLE_HEIGHT_DP, 180).coerceIn(48, 520),
+                handleWidthDp = bundle.getInt(C.G_HANDLE_WIDTH_DP, 18).coerceIn(5, 50),
+                pillWidth = bundle.getInt(C.G_PILL_WIDTH, 4).coerceIn(1, 10),
+                pillColor = bundle.getString(C.G_PILL_COLOR, "#FFFFFFFF"),
+                pillOpacity = bundle.getInt(C.G_OPACITY, 100).coerceIn(0, 100),
+                pillStyle = bundle.getString(C.G_PILL_STYLE, "rounded"),
+                showPill = bundle.getBoolean(C.G_SHOW_PILL, true),
+                yFraction = bundle.getFloat(C.G_Y_FRACTION, 0.5f).coerceIn(0.05f, 0.95f)
             )
         }
     }
@@ -82,7 +102,7 @@ class EdgeBarGestureController(
     private fun dp(value: Int) = (value * density).roundToInt()
 
     private data class TouchState(var downX: Float = 0f, var downY: Float = 0f, var downAt: Long = 0L)
-    private data class Handle(val view: FrameLayout, val params: WindowManager.LayoutParams, val fromRight: Boolean, val touch: TouchState = TouchState())
+    private data class Handle(val view: FrameLayout, val glyph: EdgeBarHandleGlyphView, val params: WindowManager.LayoutParams, val fromRight: Boolean, val touch: TouchState = TouchState())
     private val handles = mutableMapOf<Boolean, Handle>()
     private var enabled = false
     private var available = false
@@ -135,7 +155,10 @@ class EdgeBarGestureController(
                 }
             } else {
                 existing.params.x = dp(settings.edgeInsetDp)
-                existing.params.width = dp(settings.handleSizeDp)
+                existing.params.width = dp(maxOf(settings.handleSizeDp, settings.handleWidthDp))
+                existing.params.height = dp(settings.handleHeightDp)
+                existing.params.y = ((settings.yFraction - 0.5f) * serviceContext.resources.displayMetrics.heightPixels).roundToInt()
+                existing.glyph.update(settings, existing.fromRight)
                 runCatching { wm.updateViewLayout(existing.view, existing.params) }
             }
         }
@@ -143,6 +166,7 @@ class EdgeBarGestureController(
 
     private fun createHandle(fromRight: Boolean): Handle {
         val touch = TouchState()
+        val glyph = EdgeBarHandleGlyphView(serviceContext).apply { update(settings, fromRight) }
         lateinit var view: FrameLayout
         view = FrameLayout(serviceContext).apply {
             elevation = dp(8).toFloat()
@@ -153,16 +177,13 @@ class EdgeBarGestureController(
                 feedback(this)
             }
             setOnTouchListener { _, event -> onTouch(this, touch, fromRight, event) }
-            addView(View(serviceContext).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    setColor(0xD9FFFFFF.toInt())
-                    cornerRadius = dp(3).toFloat()
-                }
-            }, FrameLayout.LayoutParams(dp(4), dp(28), Gravity.CENTER))
+            addView(glyph, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
         }
         val params = WindowManager.LayoutParams(
-            dp(settings.handleSizeDp), dp(80),
+            dp(maxOf(settings.handleSizeDp, settings.handleWidthDp)), dp(settings.handleHeightDp),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -171,9 +192,10 @@ class EdgeBarGestureController(
         ).apply {
             gravity = (if (fromRight) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
             x = dp(settings.edgeInsetDp)
+            y = ((settings.yFraction - 0.5f) * serviceContext.resources.displayMetrics.heightPixels).roundToInt()
             title = if (fromRight) "DynamicIslandEdgeBarHandleRight" else "DynamicIslandEdgeBarHandleLeft"
         }
-        return Handle(view, params, fromRight, touch)
+        return Handle(view, glyph, params, fromRight, touch)
     }
 
     private fun onTouch(view: View, touch: TouchState, fromRight: Boolean, event: MotionEvent): Boolean {
@@ -217,5 +239,61 @@ class EdgeBarGestureController(
 
     private fun feedback(view: View) {
         if (settings.haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+}
+
+
+/** Host-owned glyph renderer; appearance values are sanitized by EdgeBarContract before use. */
+private class EdgeBarHandleGlyphView(context: Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private var style = "rounded"
+    private var color = Color.WHITE
+    private var opacity = 100
+    private var thicknessDp = 4
+    private var visible = true
+    private var fromRight = true
+
+    fun update(settings: EdgeBarGestureSettings, right: Boolean) {
+        style = settings.pillStyle
+        color = runCatching { Color.parseColor(settings.pillColor) }.getOrDefault(Color.WHITE)
+        opacity = settings.pillOpacity
+        thicknessDp = (1.5f + settings.pillWidth.coerceIn(1, 10) * 0.8f).toInt().coerceAtLeast(2)
+        visible = settings.showPill
+        fromRight = right
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (!visible || opacity <= 0) return
+        val widthPx = (thicknessDp * density).coerceAtLeast(2f * density)
+        val x = if (fromRight) width - widthPx else 0f
+        val inset = if (style == "minimal" || style == "capsule") 2f * density else 0f
+        rect.set(x + if (fromRight) 0f else inset, inset, x + widthPx - if (fromRight) inset else 0f, height - inset)
+        val alpha = (Color.alpha(color) * opacity / 100f).toInt().coerceIn(0, 255)
+        val effective = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+        val radius = if (style == "minimal" || style == "capsule") widthPx / 2f else (widthPx * 0.8f).coerceAtLeast(2f * density)
+
+        if (style == "glow") {
+            for (step in 3 downTo 1) {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb((alpha * (0.10f * (4 - step))).toInt(), Color.red(color), Color.green(color), Color.blue(color))
+                val spread = step * 2f * density
+                val glow = RectF(rect.left - if (fromRight) spread else 0f, rect.top - spread, rect.right + if (fromRight) 0f else spread, rect.bottom + spread)
+                canvas.drawRoundRect(glow, radius + spread, radius + spread, paint)
+            }
+        }
+        paint.style = if (style == "arc") Paint.Style.STROKE else Paint.Style.FILL
+        paint.strokeWidth = (widthPx * 0.85f).coerceAtLeast(2f * density)
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = effective
+        if (style == "arc") {
+            val arc = RectF(if (fromRight) width - widthPx * 2f else -widthPx, rect.top, if (fromRight) width + widthPx else widthPx * 2f, rect.bottom)
+            canvas.drawArc(arc, if (fromRight) 90f else 270f, 180f, false, paint)
+        } else {
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
     }
 }

@@ -29,6 +29,14 @@ object EdgeBarContract {
     const val G_INWARD_ACTION = "inwardAction"
     const val G_OUTWARD_ACTION = "outwardAction"
     const val G_HAPTICS = "haptics"
+    const val G_HANDLE_HEIGHT_DP = "handleHeightDp"
+    const val G_HANDLE_WIDTH_DP = "handleWidthDp"
+    const val G_PILL_WIDTH = "pillWidth"
+    const val G_PILL_COLOR = "pillColor"
+    const val G_OPACITY = "pillOpacity"
+    const val G_PILL_STYLE = "pillStyle"
+    const val G_SHOW_PILL = "showPill"
+    const val G_Y_FRACTION = "handleYFraction"
 
     const val SIDE_RIGHT = "right"
     const val SIDE_LEFT = "left"
@@ -93,6 +101,16 @@ object EdgeBarContract {
                 putString(G_INWARD_ACTION, inward)
                 putString(G_OUTWARD_ACTION, outward)
                 putBoolean(G_HAPTICS, raw.getBoolean(G_HAPTICS, false))
+                putInt(G_HANDLE_HEIGHT_DP, raw.getInt(G_HANDLE_HEIGHT_DP, 180).coerceIn(48, 520))
+                putInt(G_HANDLE_WIDTH_DP, raw.getInt(G_HANDLE_WIDTH_DP, 18).coerceIn(5, 50))
+                putInt(G_PILL_WIDTH, raw.getInt(G_PILL_WIDTH, 4).coerceIn(1, 10))
+                val pillColor = raw.getString(G_PILL_COLOR, "#FFFFFFFF")
+                putString(G_PILL_COLOR, pillColor.takeIf { it.matches(Regex("#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")) } ?: "#FFFFFFFF")
+                putInt(G_OPACITY, raw.getInt(G_OPACITY, 100).coerceIn(0, 100))
+                val pillStyle = raw.getString(G_PILL_STYLE, "rounded")
+                putString(G_PILL_STYLE, pillStyle.takeIf { it in setOf("rounded", "arc", "glow", "minimal", "capsule") } ?: "rounded")
+                putBoolean(G_SHOW_PILL, raw.getBoolean(G_SHOW_PILL, true))
+                putFloat(G_Y_FRACTION, raw.getFloat(G_Y_FRACTION, 0.5f).coerceIn(0.05f, 0.95f))
             }
         }
         return Bundle().apply {
