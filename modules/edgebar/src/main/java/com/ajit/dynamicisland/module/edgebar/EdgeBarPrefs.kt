@@ -9,6 +9,7 @@ object EdgeBarPrefs {
     private const val FILE = "edge_bar"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PACKAGES = "packages"
+    private const val KEY_PACKAGE_ORDER = "package_order"
     private const val KEY_LAUNCH_MODE = "launch_mode"
     private const val KEY_APP_MODES = "app_modes"
     private const val KEY_GESTURE_ENABLED = "gesture_enabled"
@@ -32,11 +33,24 @@ object EdgeBarPrefs {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    fun packages(context: Context): Set<String> =
-        prefs(context).getStringSet(KEY_PACKAGES, emptySet())?.toSet() ?: emptySet()
+    /** Ordered favorites. Existing set-based preferences are migrated deterministically. */
+    fun orderedPackages(context: Context): List<String> {
+        val p = prefs(context)
+        val savedOrder = p.getString(KEY_PACKAGE_ORDER, null)
+        if (savedOrder != null) {
+            return savedOrder.split('\\n').filter { it.isNotBlank() }.distinct()
+        }
+        return p.getStringSet(KEY_PACKAGES, emptySet()).orEmpty().sorted()
+    }
 
-    fun setPackages(context: Context, packages: Set<String>) {
-        prefs(context).edit().putStringSet(KEY_PACKAGES, packages.toSet()).apply()
+    fun packages(context: Context): Set<String> = orderedPackages(context).toSet()
+
+    fun setPackages(context: Context, packages: Collection<String>) {
+        val ordered = packages.filter { it.isNotBlank() }.distinct().take(EdgeBarContract.MAX_ENTRIES)
+        prefs(context).edit()
+            .putString(KEY_PACKAGE_ORDER, ordered.joinToString("\\n"))
+            .remove(KEY_PACKAGES)
+            .apply()
     }
 
     fun launchMode(context: Context): String =
