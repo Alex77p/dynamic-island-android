@@ -4,7 +4,7 @@
   "icon": "⏺️",
   "package": "com.ajit.dynamicisland.module.screen",
   "summary": "Record your screen from the island: countdown, REC timer with Pause and Stop, phone sound or mic, then Play or Share.",
-  "developer": "Ajit Kumar Pal",
+  "developer": "Alex sefer",
   "firstParty": true,
   "repo": "https://github.com/Alex77p/dynamic-island-android/tree/main/modules/screen",
   "download": "https://github.com/Alex77p/dynamic-island-android/releases/latest",
