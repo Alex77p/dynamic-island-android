@@ -161,8 +161,8 @@ What's next, including the add-on module platform: **[ROADMAP.md](ROADMAP.md)**.
 
 ## How it was built
 
-This app was designed and built by [Ajit Kumar Pal](https://github.com/ajitpal) in a few short iterations with an AI pair-programmer (Claude), and tested on a real POCO M8. The story, including what went wrong and how each problem was fixed, is in the accompanying blog post.
+This independent mod is maintained by Alex sefer ([@Alex77p](https://github.com/Alex77p)). Project updates, support and development notes are published in this repository.
 
 ## License
 
-[MIT](LICENSE) © 2026 Ajit Kumar Pal. "Dynamic Island" is used descriptively; this project is not affiliated with Apple, Google or any phone maker.
+[MIT](LICENSE) — see the licence file for the required upstream copyright and permission notice. "Dynamic Island" is used descriptively; this project is not affiliated with Apple, Google or any phone maker.
