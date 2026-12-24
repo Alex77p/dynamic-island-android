@@ -58,6 +58,7 @@ data class IslandActivity(
     val incoming: Boolean = false,
     val isPlaying: Boolean = false,
     val media: MediaController? = null,
+    val lyrics: List<SyncedLyricLine> = emptyList(),
     val contentIntent: PendingIntent? = null,
     val onTap: (() -> Unit)? = null,
     val actions: List<IslandAction> = emptyList(),

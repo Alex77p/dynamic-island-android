@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Used only when the user explicitly enables online synchronized lyrics. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Optional: lets the Do Not Disturb tool toggle DND (user grants it in Settings; normal permission). -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />

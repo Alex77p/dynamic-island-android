@@ -90,17 +90,24 @@ class MediaTracker(
             ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val isPlaying = playing != null
         val pkg = c.packageName
+        val duration = meta.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val lyrics = LyricsManager.load(
+            title = title, artist = artist, durationMs = duration,
+            embeddedLrc = meta.getString("android.media.metadata.LYRICS"),
+            allowOnline = prefs.onlineLyrics,
+            onLoaded = { handler.post { publish() } },
+        )
         IslandRepository.upsert(
             IslandActivity(
                 id = ID, kind = Kind.MEDIA, packageName = pkg, title = title, text = artist,
                 icon = NotificationParser.appIcon(ctx, pkg), image = art,
                 accent = Colors.vivid(art) ?: Colors.PINK,
-                isPlaying = isPlaying, media = c, contentIntent = c.sessionActivity,
+                isPlaying = isPlaying, media = c, lyrics = lyrics, contentIntent = c.sessionActivity,
                 appLabel = NotificationParser.appLabel(ctx, pkg),
                 // Paused media lingers for a minute (like iOS), then disappears.
                 expiresAt = if (isPlaying) 0L else System.currentTimeMillis() + 60_000,
                 priority = if (isPlaying) Kind.MEDIA.basePriority else 15,
-                contentHash = Objects.hash(title, artist, isPlaying, pkg),
+                contentHash = Objects.hash(title, artist, isPlaying, pkg, lyrics.size),
             )
         )
     }
