@@ -87,7 +87,7 @@ class MainActivity : AppCompatActivity() {
             text = "Open Android Battery Saver settings"
             setOnClickListener {
                 runCatching { startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
-                    .onFailure { runCatching { startActivity(Intent(Settings.ACTION_POWER_USAGE_SUMMARY)) } }
+                    .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
             }
         })
 
