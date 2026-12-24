@@ -45,8 +45,8 @@ This is an implementation-in-progress, not a completed Phase 4 release. CI and o
 - Host-side gesture and rendering integration, gated behind an explicit opt-in and off by default.
 - App picker limited to user-selected launch targets; no broad package enumeration.
 - Global default app-launch mode plus per-app overrides, with persisted preferences.
-- Launch modes: **Standard**, **Windowed**, **Wide**, **Split-screen**, and **Last Used**.
-- Capability-aware launch requests, clear unavailable-state feedback, and fallback to Standard when a requested mode cannot be honored.
+- Launch modes: **Standard**, **Windowed**, **Wide**, **Split-screen tile**, and **Last Used**.
+- Best-effort freeform launch requests with clear platform caveats and fallback to Standard when Android rejects the request.
 - Accessible labels and touch targets, keyboard/switch navigation where supported, reduced-motion behavior, and predictable dismissal.
 - No analytics, trackers, ads, or network permission.
 - No arbitrary module-supplied layouts, code execution, or broad package visibility.
@@ -71,7 +71,7 @@ Implementation rules:
 - Use public launch-bounds APIs plus a guarded reflective request to Android's freeform windowing option. Hidden-API policy may block the reflective call; never request exemptions, privileged permissions, root, Shizuku, or ADB to bypass that policy.
 - Treat freeform as best-effort: a successful `startActivity` call only confirms that Android accepted the launch request, not that every OEM will present the exact requested geometry.
 - Do not silently change system developer settings, force orientation, resize unrelated tasks, or request root/Shizuku/ADB privileges.
-- The editor should show availability/limitations and the fallback behavior before the user saves a mode.
+- Settings must explain that freeform is best-effort and Standard is the fallback; the current screen includes this compatibility note.
 
 ## Platform constraints and fallback
 
@@ -97,8 +97,8 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 - Global and per-app launch preferences persist across process restart and have deterministic precedence.
 - Standard launches through the normal launcher intent. Windowed, Wide and Split-screen tile are best-effort freeform requests with Standard fallback; Last Used reuses the recorded effective mode.
 - No hidden-API exemptions, privileged settings, root, Shizuku, or ADB are required for launch modes.
-- Panel supports dynamic theme, large text, TalkBack, minimum 48 dp targets, and reduced motion.
-- Unit tests cover payload validation, action authorization, launch-mode resolution/fallback, configuration persistence, and module lifecycle.
+- Panel rows expose app labels to accessibility services, use touch targets above 48 dp, support system text scaling and reduced motion. Dynamic theme/icon customization remains open.
+- Current Robolectric tests cover SDK payload validation and preference defaults, ordered favorites, migration and per-app mode precedence. Action authorization, launch-mode fallback and lifecycle-specific tests remain open.
 - Physical validation includes Redmi A3x / Android 16 plus another Android device/navigation mode before a general compatibility claim.
 
 ## Implementation sequence
