@@ -11,6 +11,7 @@ import android.os.Bundle
 object EdgeBarContract {
     const val PAYLOAD_VERSION = 1
     const val K_VERSION = "edgeBarVersion"
+    const val K_ENABLED = "edgeBarEnabled"
     const val K_ENTRIES = "entries"
     const val K_ID = "id"
     const val K_PACKAGE = "packageName"
@@ -33,6 +34,7 @@ object EdgeBarContract {
     /** Returns a normalized copy, or null when malformed or over limits. */
     fun validate(payload: Bundle?): Bundle? {
         if (payload == null || payload.getInt(K_VERSION, -1) != PAYLOAD_VERSION) return null
+        val enabled = payload.getBoolean(K_ENABLED, false)
         @Suppress("DEPRECATION")
         val entries = payload.getParcelableArrayList<Bundle>(K_ENTRIES) ?: return null
         if (entries.size > MAX_ENTRIES) return null
@@ -56,6 +58,7 @@ object EdgeBarContract {
         }
         return Bundle().apply {
             putInt(K_VERSION, PAYLOAD_VERSION)
+            putBoolean(K_ENABLED, enabled)
             putParcelableArrayList(K_ENTRIES, normalized)
         }
     }
@@ -76,12 +79,13 @@ data class EdgeBarEntry(
 }
 
 object EdgeBarPayload {
-    fun create(entries: List<EdgeBarEntry>): Bundle {
+    fun create(entries: List<EdgeBarEntry>, enabled: Boolean = false): Bundle {
         require(entries.size <= EdgeBarContract.MAX_ENTRIES) {
             "Edge Bar supports at most ${EdgeBarContract.MAX_ENTRIES} entries"
         }
         val raw = Bundle().apply {
             putInt(EdgeBarContract.K_VERSION, EdgeBarContract.PAYLOAD_VERSION)
+            putBoolean(EdgeBarContract.K_ENABLED, enabled)
             putParcelableArrayList(EdgeBarContract.K_ENTRIES, ArrayList(entries.map { it.toBundle() }))
         }
         return requireNotNull(EdgeBarContract.validate(raw)) { "Invalid Edge Bar entries" }
