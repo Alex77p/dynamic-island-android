@@ -284,9 +284,9 @@ class EdgeBarRenderer(context: Context) {
             true
         } catch (error: Exception) {
             Log.w(TAG, "Freeform launch request was rejected; retrying Standard", error)
-            runCatching { app.startActivity(intent) }.isSuccess
-                .also { if (!it) throw error }
-                .let { false }
+            val fallback = runCatching { app.startActivity(intent) }
+            if (fallback.isFailure) throw error
+            false
         }
     }
 
