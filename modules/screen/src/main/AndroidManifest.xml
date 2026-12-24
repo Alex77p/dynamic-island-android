@@ -26,7 +26,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="Record your screen from the island: a 3-2-1 countdown, a red REC timer with Pause and Stop, sound from the microphone, the phone or both, and Play or Share when it's saved. Videos stay on your phone in Movies › Dynamic Island." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".MainActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <service
