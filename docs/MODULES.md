@@ -14,6 +14,19 @@ A **module** is a separate Android app that gives the island new abilities: a ca
 
 Modules **never draw UI** in the island. They send **cards** (title, text, icon, accent, countdown, progress, up to 3 buttons, an optional reply field), and the island renders them in the user's theme. A module can't spoof the system or break the island, and it can't read notifications or the Inbox.
 
+## First-party Battery module
+
+The standalone `:modules:battery` app reuses Droidtools' `BatteryUtils` implementation for battery level/state, current, voltage, temperature, health, chemistry, charge counter, design capacity and cycle count where Android exposes them. Charging wattage is presented as an estimate derived from available battery-side readings, not as a USB-input meter value.
+
+The module publishes a host-rendered battery card and Island-tab tile. Its settings screen includes a charge-limit alert (with optional notification chime), a low-battery reminder that opens Android's Battery Saver settings, automatic brightness reduction and a reversible 15-second screen timeout.
+
+- Battery monitoring and charge alerts work without special access.
+- Brightness and screen-timeout automation require the user to grant Android's optional **Modify system settings** access. The module saves the previous values and restores them when the feature is disabled or the module disconnects.
+- The low-battery feature is a reminder, not an automatic Battery Saver switch. Android does not expose a public API for ordinary apps to toggle system Battery Saver.
+- Droidtools' AOD, animation-scale, global dark-mode, auto-sync and OLED pixel-grid controls are not carried over: they require privileged secure-settings/Shizuku access or a separate overlay, which would violate the host-owned overlay design.
+- The module requests no internet, notification-listener, accessibility or overlay permission. It does not stop charging automatically.
+- Source provenance and the upstream README's MIT declaration are recorded in `modules/battery/THIRD_PARTY_NOTICES.md`.
+
 ## 1. Add the SDK
 
 The SDK is published through JitPack, so your module can live in its own repository:
@@ -211,6 +224,10 @@ if (speech.isInstalled()) speech.transcribe(file, language = "hi",
 Any format Android can decode works (it's converted to 16 kHz mono inside the Speech Pack). One job runs at a time; `cancel()` stops it. Both sides check signing certificates, as with the AI Engine.
 
 **Gemini Nano:** `modules/nano` wraps ML Kit's GenAI Prompt API. Android only accepts Nano requests from the **top foreground app** (even a foreground service gets `BACKGROUND_USE_BLOCKED`), inputs are limited to about 4000 tokens, and AICore applies a per-app quota. So a module should call Nano in its own process while its screen is open and fall back to the AI Engine otherwise; see `Brain.kt` in Meeting Notes. ML Kit adds the INTERNET permission (for Google's usage statistics), which is why the island app never links it.
+
+## Battery module integration
+
+The first-party Battery module reuses Droidtools' `BatteryUtils` telemetry implementation and publishes a host-rendered battery card and Island tab tile. Its detail screen refreshes locally while visible. It requests no runtime permissions and does not read notifications, use network access, or create an overlay. Some fields (including charge counter, design capacity and cycle count) may be unavailable on a device; charging wattage can be estimated when Android does not expose a direct measurement. Source provenance is recorded in `modules/battery/THIRD_PARTY_NOTICES.md`; confirm the upstream license grant before redistribution.
 
 ## 6. Reference modules in this repo
 - **`templates/module-template`**: the smallest complete module (tool, card, tile, launcher alias, signed release workflow).

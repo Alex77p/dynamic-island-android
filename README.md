@@ -79,6 +79,7 @@ This app aims to be the clean alternative:
 | 🌤️ **Weather & AQI** (module) | The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature and AQI, and alerts before rain and when the air turns poor. Data from Open-Meteo; location only while you look. |
 | 🔳 **Scanner** (module) | Scan QR codes and barcodes from the island: open links, join Wi-Fi, pay with UPI (the payee is shown first), call, email or add contacts. Scan documents into one straightened PDF in Color, Grayscale or Black & White. Read on your phone, no Google ML Kit, no internet. |
 | ⬇️ **Updater** (module) | Keeps the island and every module up to date from GitHub Releases: checks once a day, shows what's new, and installs only after you tap Update and confirm. Also brings new listings to Modules → Get more between releases (signed catalogue). Off in Modules means no checks at all. |
+| 🔋 **Battery** (module) | Battery status and charging telemetry from Droidtools, with temperature, voltage, current, health, capacity and charge-cycle details where Android exposes them; configurable charge alerts, low-battery Battery Saver reminders, automatic brightness reduction and a reversible 15-second screen timeout. |
 <!-- /GEN:features -->
 
 Full list and the iPhone / Pixel comparison: **[docs/FEATURES.md](docs/FEATURES.md)**.
@@ -110,6 +111,7 @@ Optional add-on apps, each with its own permissions. Modules from this repo swit
 | 🌤️ **Weather & AQI** 1.0.0 | The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature and AQI, and alerts before rain and when the air turns poor. Data from Open-Meteo; location only while you look. | Weather, Forecast & AQI | Internet (Open-Meteo only), Approximate location (optional, only while open) |
 | 🔳 **Scanner** 1.0.0 | Scan QR codes and barcodes from the island: open links, join Wi-Fi, pay with UPI (the payee is shown first), call, email or add contacts. Scan documents into one straightened PDF in Color, Grayscale or Black & White. Read on your phone, no Google ML Kit, no internet. | Scan Code, Scan Document, Scans | Camera (only while scanning) |
 | ⬇️ **Updater** 1.2.1 | Keeps the island and every module up to date from GitHub Releases: checks once a day, shows what's new, and installs only after you tap Update and confirm. Also brings new listings to Modules → Get more between releases (signed catalogue). Off in Modules means no checks at all. | Software Update | Internet (GitHub and the project website only), Install apps (you confirm each), Notifications |
+| 🔋 **Battery** 1.0.0 | Battery status and charging telemetry from Droidtools, with temperature, voltage, current, health, capacity and charge-cycle details where Android exposes them; configurable charge alerts, low-battery Battery Saver reminders, automatic brightness reduction and a reversible 15-second screen timeout. | Battery details, Charge-limit alert | Modify system settings (optional) |
 <!-- /GEN:modules -->
 
 ## Install (2 minutes)

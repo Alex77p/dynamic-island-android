@@ -1,0 +1,19 @@
+{
+  "id": "battery",
+  "name": "Battery",
+  "icon": "▰",
+  "package": "com.ajit.dynamicisland.module.battery",
+  "summary": "Battery status and charging telemetry from Droidtools, with temperature, voltage, current, health, capacity and charge-cycle details where Android exposes them; configurable charge alerts, low-battery Battery Saver reminders, automatic brightness reduction and a reversible 15-second screen timeout.",
+  "developer": "Alex sefer",
+  "firstParty": true,
+  "repo": "https://github.com/Alex77p/dynamic-island-android/tree/main/modules/battery",
+  "download": "https://github.com/Alex77p/dynamic-island-android/releases/latest",
+  "certSha256": "12178c6a653dd8e19c2414b0f4375270706820c14b0fc42bc5137c44d5416501",
+  "permissions": [
+    {
+      "name": "android.permission.WRITE_SETTINGS",
+      "reason": "Optional user-granted access for automatic brightness reduction and the reversible 15-second screen timeout; battery monitoring and charge alerts work without it."
+    }
+  ],
+  "privacy": "Battery telemetry and preferences are processed locally. Optional WRITE_SETTINGS special access is used only for brightness and screen-timeout controls; no internet, overlay, accessibility or notification access is requested."
+}

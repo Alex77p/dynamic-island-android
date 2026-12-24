@@ -297,6 +297,22 @@
         "Install apps (you confirm each)",
         "Notifications"
       ]
+    },
+    {
+      "id": "battery",
+      "icon": "🔋",
+      "name": "Battery",
+      "package": "com.ajit.dynamicisland.module.battery",
+      "version": "1.0.0",
+      "apk": "Island-Module-Battery",
+      "summary": "Battery status and charging telemetry from Droidtools, with temperature, voltage, current, health, capacity and charge-cycle details where Android exposes them; configurable charge alerts, low-battery Battery Saver reminders, automatic brightness reduction and a reversible 15-second screen timeout.",
+      "links": [
+        "Battery details",
+        "Charge-limit alert"
+      ],
+      "permissions": [
+        "Modify system settings (optional)"
+      ]
     }
   ]
 }
