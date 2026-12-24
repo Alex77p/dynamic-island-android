@@ -312,12 +312,16 @@ object ModuleRegistry {
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            // A binding can finish after its package was removed/replaced or the host stopped it.
+            // Never let an obsolete ServiceConnection publish state into a newer connection.
+            if (conns[info.pkg] !== this) return
             val m = IIslandModule.Stub.asInterface(binder) ?: return
             module = m
             uid = try { app.packageManager.getPackageUid(info.pkg, 0) } catch (e: Exception) { -1 }
             Thread {
                 val described = try { m.describe() } catch (e: Exception) { null }
                 main.post {
+                    if (conns[info.pkg] !== this || module !== m) return@post
                     this.described = described
                     tools = parseTools(info.pkg, described)
                     autoAddTools(tools)
@@ -328,8 +332,11 @@ object ModuleRegistry {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            if (conns[info.pkg] !== this) return
             module = null
             tile = null
+            tools = emptyList()
+            described = null
             edgeBarPayload = null
             edgeBarEnabled = false
             edgeBarGestureConfig = null
@@ -339,8 +346,10 @@ object ModuleRegistry {
 
         override fun onBindingDied(name: ComponentName?) {
             // Android won't reconnect a dead binding: remove it, or rescan() would think it's still connected.
-            if (conns[info.pkg] === this) dropConnection(info.pkg) else { module = null; clearCards(this) }
-            main.postDelayed({ rescan() }, 2000)
+            if (conns[info.pkg] === this) {
+                dropConnection(info.pkg)
+                main.postDelayed({ rescan() }, 2000)
+            }
         }
 
         override fun onNullBinding(name: ComponentName?) {
@@ -385,7 +394,16 @@ object ModuleRegistry {
         val c = conns[pkg] ?: return
         sendAction(pkg, C.MODULE_ID, if (visible) C.CMD_LAUNCHER_ON else C.CMD_LAUNCHER_OFF, null)
         main.postDelayed({
-            Thread { val d = try { c.module?.describe() } catch (e: Exception) { null }; main.post { if (d != null) c.described = d; publish() } }.start()
+            if (conns[pkg] !== c || c.module == null) return@postDelayed
+            Thread {
+                val module = c.module ?: return@Thread
+                val d = try { module.describe() } catch (e: Exception) { null }
+                main.post {
+                    if (conns[pkg] !== c || c.module !== module) return@post
+                    if (d != null) c.described = d
+                    publish()
+                }
+            }.start()
         }, 600)
     }
 
@@ -409,19 +427,31 @@ object ModuleRegistry {
         override fun apiVersion() = C.API_VERSION
         override fun postCard(card: Bundle?) {
             if (card == null || Binder.getCallingUid() != c.uid) return
-            main.post { onCard(c, card) }
+            main.post { if (conns[c.info.pkg] === c && c.module != null) onCard(c, card) }
         }
         override fun removeCard(cardId: String?) {
             if (cardId == null || Binder.getCallingUid() != c.uid) return
-            main.post { c.cards.remove(cardId); IslandRepository.remove(activityId(c.info.pkg, cardId)) }
+            main.post {
+                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                c.cards.remove(cardId)
+                IslandRepository.remove(activityId(c.info.pkg, cardId))
+            }
         }
         override fun postTile(tile: Bundle?) {
             if (tile == null || Binder.getCallingUid() != c.uid) return
-            main.post { c.tile = parseTile(c.info.pkg, tile); publish() }
+            main.post {
+                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                c.tile = parseTile(c.info.pkg, tile)
+                publish()
+            }
         }
         override fun removeTile() {
             if (Binder.getCallingUid() != c.uid) return
-            main.post { c.tile = null; publish() }
+            main.post {
+                if (conns[c.info.pkg] !== c) return@post
+                c.tile = null
+                publish()
+            }
         }
         override fun setEdgeBar(payload: Bundle?) {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE ||
