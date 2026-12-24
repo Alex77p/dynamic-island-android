@@ -220,7 +220,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
 
     private fun mediaSection(a: IslandActivity, coverAndTitle: View): View {
         val c = a.media!!
-        val hasArt = a.image != null
+        val hasArt = a.image != null && !host.hideContent(a)
         val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt)
         val mediaFg = if (artBackground) Color.WHITE else pal.fg
         val mediaSecondary = if (artBackground) 0xFFDADADA.toInt() else pal.fg3
@@ -266,7 +266,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
             setTextColor(mediaFg); textSize = 13f * prefs.mediaLyricsScale
             gravity = Gravity.CENTER; maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END; includeFontPadding = false
-            visibility = if (prefs.showMediaLyrics && a.lyrics.isNotEmpty()) View.VISIBLE else View.GONE
+            visibility = if (!host.hideContent(a) && prefs.showMediaLyrics && a.lyrics.isNotEmpty()) View.VISIBLE else View.GONE
         }
         val tick = {
             val state = c.playbackState
