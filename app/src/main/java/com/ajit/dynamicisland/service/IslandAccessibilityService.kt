@@ -93,6 +93,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 onDismiss = { edgeBarRenderer?.hide() }
             )
         }
+        edgeBarGestureController?.setConfig(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarGestureConfig.value)
         edgeBarGestureController?.setAvailable(entries.isNotEmpty())
         edgeBarGestureController?.setEnabled(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
     }
@@ -140,6 +141,9 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
                 if (!enabled) edgeBarRenderer?.hide()
                 edgeBarGestureController?.setEnabled(enabled)
+            } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarGestureConfig.collect { config ->
+                edgeBarGestureController?.setConfig(config)
             } }
             s.launch {
                 combine(IslandRepository.cameraInUse, IslandRepository.micInUse, IslandRepository.torchOn) { a, b, c -> Triple(a, b, c) }
