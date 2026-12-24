@@ -502,7 +502,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             lyrics.visibility = if (prefs.showMediaLyrics) View.VISIBLE else View.GONE
             progress.wavy = prefs.wavyProgressBar
             ambientWave.visibility = if (prefs.ambientAlbumWave) View.VISIBLE else View.GONE
-            equalizer.visibility = if (prefs.mediaBlurEqualizer) View.VISIBLE else View.GONE
+            equalizer.visibility = if (prefs.mediaBlurEqualizer && playing) View.VISIBLE else View.GONE
             artBackdrop.setRenderEffect(
                 if (android.os.Build.VERSION.SDK_INT >= 31 && (prefs.blurMediaArt || prefs.mediaBlurEqualizer))
                     android.graphics.RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), android.graphics.Shader.TileMode.CLAMP)
@@ -530,6 +530,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         play.setOnClickListener {
             playing = !playing
             play.text = if (playing) "Ⅱ" else "▶"
+            equalizer.visibility = if (prefs.mediaBlurEqualizer && playing) View.VISIBLE else View.GONE
             syncAnimator(spinAnimator, prefs.spinningAlbumArt && playing)
             syncAnimator(equalizerAnimator, prefs.mediaBlurEqualizer && playing)
         }
