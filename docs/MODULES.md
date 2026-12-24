@@ -212,6 +212,10 @@ Any format Android can decode works (it's converted to 16 kHz mono inside the Sp
 
 **Gemini Nano:** `modules/nano` wraps ML Kit's GenAI Prompt API. Android only accepts Nano requests from the **top foreground app** (even a foreground service gets `BACKGROUND_USE_BLOCKED`), inputs are limited to about 4000 tokens, and AICore applies a per-app quota. So a module should call Nano in its own process while its screen is open and fall back to the AI Engine otherwise; see `Brain.kt` in Meeting Notes. ML Kit adds the INTERNET permission (for Google's usage statistics), which is why the island app never links it.
 
+## Battery module integration
+
+The first-party Battery module reuses Droidtools' `BatteryUtils` telemetry implementation and publishes a host-rendered battery card and Island tab tile. Its detail screen refreshes locally while visible. It requests no runtime permissions and does not read notifications, use network access, or create an overlay. Some fields (including charge counter, design capacity and cycle count) may be unavailable on a device; charging wattage can be estimated when Android does not expose a direct measurement. Source provenance is recorded in `modules/battery/THIRD_PARTY_NOTICES.md`; confirm the upstream license grant before redistribution.
+
 ## 6. Reference modules in this repo
 - **`templates/module-template`**: the smallest complete module (tool, card, tile, launcher alias, signed release workflow).
 - **`modules/automation`**, Automation Bridge: bridges Tasker, MacroDroid and adb into the island using a secret key. Shows queued cards, tools and reply buttons.
