@@ -24,7 +24,7 @@
   "name": "Battery",
   "icon": "▰",
   "package": "com.ajit.dynamicisland.module.battery",
-  "summary": "Battery status, charging telemetry, temperature, voltage, current and capacity details.",
+  "summary": "Battery status and charging telemetry from Droidtools, with temperature, voltage, current, health, capacity and charge-cycle details where Android exposes them; configurable charge alerts, low-battery Battery Saver reminders, automatic brightness reduction and a reversible 15-second screen timeout.",
   "developer": "Alex sefer",
   "download": "https://github.com/Alex77p/dynamic-island-android/releases/latest",
   "certSha256": "12178c6a653dd8e19c2414b0f4375270706820c14b0fc42bc5137c44d5416501"
