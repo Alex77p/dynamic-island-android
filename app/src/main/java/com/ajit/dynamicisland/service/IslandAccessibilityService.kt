@@ -73,7 +73,6 @@ class IslandAccessibilityService : AccessibilityService() {
         when (key) {
             Prefs.ISLAND_ON -> applyOnOff()
             Prefs.HARDWARE_KEYS_ENABLED, Prefs.HARDWARE_KEYS_CODE -> updateKeyFiltering()
-            EDGE_BAR_GESTURES_ENABLED -> edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false) || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
             Prefs.NOTE -> {}
             else -> overlay?.onSettingsChanged()
         }
@@ -94,7 +93,7 @@ class IslandAccessibilityService : AccessibilityService() {
             )
         }
         edgeBarGestureController?.setAvailable(entries.isNotEmpty())
-        edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false) || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
+        edgeBarGestureController?.setEnabled(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
     }
 
     private fun applyOnOff() {
@@ -136,7 +135,6 @@ class IslandAccessibilityService : AccessibilityService() {
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.collect { entries ->
                 edgeBarRenderer?.submit(entries)
                 edgeBarGestureController?.setAvailable(entries.isNotEmpty())
-                edgeBarGestureController?.setEnabled(prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false) || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
             } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
                 edgeBarGestureController?.setEnabled(enabled || prefs.sp.getBoolean(EDGE_BAR_GESTURES_ENABLED, false))
@@ -183,35 +181,11 @@ class IslandAccessibilityService : AccessibilityService() {
     companion object {
         const val ACTION_TOGGLE_ISLAND = "toggle_island"
         const val ACTION_OPEN_APP = "open_app"
-        const val EDGE_BAR_GESTURES_ENABLED = "edge_bar_gestures_enabled"
-
         @Volatile var running = false
             private set
 
         @Volatile private var instance: IslandAccessibilityService? = null
 
-        /** Debug-build-only preview entry point; no exported broadcast or production UI route. */
-        fun showEdgeBarDebugPreview(): Boolean {
-            val service = instance ?: return false
-            val shown = service.edgeBarRenderer?.showDebugPreview() ?: false
-            service.edgeBarGestureController?.setAvailable(shown)
-            return shown
-        }
 
-        /** Restore the real module contributions after a visual preview. */
-        fun restoreEdgeBarEntries(): Boolean {
-            val service = instance ?: return false
-            val entries = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value
-            val renderer = service.edgeBarRenderer ?: return false
-            renderer.submit(entries)
-            service.edgeBarGestureController?.setAvailable(entries.isNotEmpty())
-            return true
-        }
-
-        /** Debug UI helper; production UI can expose the same explicit opt-in later. */
-        fun setEdgeBarGesturesEnabled(context: android.content.Context, enabled: Boolean) {
-            context.applicationContext.getSharedPreferences("island", android.content.Context.MODE_PRIVATE)
-                .edit().putBoolean(EDGE_BAR_GESTURES_ENABLED, enabled).apply()
-        }
     }
 }
