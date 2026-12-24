@@ -32,8 +32,8 @@ object BatteryUtils {
     )
 
     /**
-     * Queries the actual charging wattage received by the device from BatteryManager, sysfs, or broadcast extras,
-     * and returns it rounded to the nearest whole Watt (e.g. 18.0, 33.0, 90.0), or null if unavailable.
+     * Estimates battery-side power from available current and voltage readings. This is not a
+     * certified USB-input wattmeter reading; returns null when usable measurements are unavailable.
      */
     fun getChargingWattage(context: Context, batteryIntent: Intent? = null): Double? {
         return try {
@@ -97,20 +97,7 @@ object BatteryUtils {
                     }
                 }
 
-                // 4. Final fallback based on plugged source so a reasonable rounded wattage is shown
-                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
-                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                        status == BatteryManager.BATTERY_STATUS_FULL ||
-                        plugged > 0
-                if (isCharging) {
-                    return when (plugged) {
-                        BatteryManager.BATTERY_PLUGGED_AC -> 18.0
-                        BatteryManager.BATTERY_PLUGGED_WIRELESS -> 10.0
-                        BatteryManager.BATTERY_PLUGGED_USB -> 5.0
-                        else -> null
-                    }
-                }
+
             }
 
             null
