@@ -389,13 +389,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
             positionMs = 0L
             updateDemo()
         }
-        val play = makeControl("Ⅱ", "Toggle demo playback") {
-            playing = !playing
-        }
-        play.setOnClickListener {
-            playing = !playing
-            play.text = if (playing) "Ⅱ" else "▶"
-        }
+        val play = makeControl("Ⅱ", "Toggle demo playback") {}
         val next = makeControl("⏭", "Next demo track") {
             trackIndex = (trackIndex + 1) % tracks.size
             positionMs = 0L
@@ -529,9 +523,15 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                     }
                 }
             }
-            syncAnimator(spinAnimator, prefs.spinningAlbumArt)
+            syncAnimator(spinAnimator, prefs.spinningAlbumArt && playing)
             syncAnimator(waveAnimator, prefs.ambientAlbumWave)
-            syncAnimator(equalizerAnimator, prefs.mediaBlurEqualizer)
+            syncAnimator(equalizerAnimator, prefs.mediaBlurEqualizer && playing)
+        }
+        play.setOnClickListener {
+            playing = !playing
+            play.text = if (playing) "Ⅱ" else "▶"
+            syncAnimator(spinAnimator, prefs.spinningAlbumArt && playing)
+            syncAnimator(equalizerAnimator, prefs.mediaBlurEqualizer && playing)
         }
         val previewPreferenceKeys = setOf(
             Prefs.BLUR_MEDIA_ART, Prefs.FULL_COVER_ALBUM_ART, Prefs.MEDIA_BLUR_EQUALIZER,
