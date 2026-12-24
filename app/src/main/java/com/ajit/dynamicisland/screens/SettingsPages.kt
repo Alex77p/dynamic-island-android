@@ -104,7 +104,7 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         val media = hig.section(column, "Music player", "Customize the expanded now-playing card. Album-art effects are optional and may use additional GPU resources.")
         sw(media, "Blurred album-art background", Prefs.BLUR_MEDIA_ART, false)
         sw(media, "Full-cover album-art background", Prefs.FULL_COVER_ALBUM_ART, false)
-        sw(media, "Animated blur equalizer", Prefs.MEDIA_BLUR_EQUALIZER, false)
+        sw(media, "Album blur equalizer", Prefs.MEDIA_BLUR_EQUALIZER, false, "Animated bars over blurred album artwork while music is playing")
         sw(media, "Animated music waveform", Prefs.MEDIA_WAVE_ANIMATION, true)
         sw(media, "Spinning album artwork", Prefs.SPINNING_ALBUM_ART, false)
         sw(media, "Wavy playback progress", Prefs.WAVY_PROGRESS_BAR, true)
