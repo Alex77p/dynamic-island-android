@@ -92,12 +92,24 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 
 ### Milestone 4.2 — Host renderer
 
-**Implemented on the Phase 4 branch; CI and device validation pending.**
+**Implemented, CI-validated, and physically displayed on Redmi A3x / Android 16.**
 
 - Keeps the AccessibilityService context for `WindowManager` so the host uses its accessibility-overlay window token; application context is limited to package/resource work.
 - Bounds panel width to the available display width and constrains the app list to a scrollable viewport for up to 12 entries.
 - Cancels competing property/spring animations when reversing visibility, and guards reduced-motion settings reads.
-- Renderer remains non-touchable until milestone 4.3 supplies safe activation and dismissal.
+- Debug preview confirms attachment, layout, icon/label rendering, and animation on the user's device. This does not validate app launching or gestures.
+
+### Milestone 4.3 — Gesture engine
+
+**Initial implementation added on the Phase 4 branch; CI and physical gesture validation pending.**
+
+- Adds a host-owned, default-off edge handle using the AccessibilityService overlay context.
+- The 18 dp touch target is inset from the physical right edge; it does not occupy the system-back gesture origin.
+- Tap toggles the panel; an inward horizontal swipe opens it; an outward swipe dismisses it.
+- The handle is non-focusable and does not consume Android Back. The existing host renderer remains non-touchable; the handle is the only touch target in this milestone.
+- The gesture test is explicitly opt-in through the debug preview screen. Production default remains disabled until a user-facing setting is delivered.
+- The handle is attached only while the gesture preference is enabled and at least one validated Edge Bar entry is available.
+- System navigation behavior varies by OEM and navigation mode; test both gesture and three-button navigation before making compatibility claims.
 
 ### Milestone 4.1 — SDK architecture and contract
 
