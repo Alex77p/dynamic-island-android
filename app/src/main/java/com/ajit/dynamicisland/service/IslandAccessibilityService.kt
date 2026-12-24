@@ -88,6 +88,7 @@ class IslandAccessibilityService : AccessibilityService() {
         if (edgeBarGestureController == null) {
             edgeBarGestureController = EdgeBarGestureController(
                 this,
+                onOpen = { edgeBarRenderer?.show() },
                 onToggle = { edgeBarRenderer?.toggle() },
                 onDismiss = { edgeBarRenderer?.hide() }
             )
