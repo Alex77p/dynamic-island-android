@@ -1,6 +1,7 @@
 package com.ajit.dynamicisland.module.edgebar
 
 import android.content.Context
+import android.os.Bundle
 import com.ajit.dynamicisland.sdk.EdgeBarContract
 
 /** Private, durable settings for the independent Edge Bar module. */
@@ -9,6 +10,18 @@ object EdgeBarPrefs {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PACKAGES = "packages"
     private const val KEY_LAUNCH_MODE = "launch_mode"
+    private const val KEY_APP_MODES = "app_modes"
+    private const val KEY_GESTURE_ENABLED = "gesture_enabled"
+    private const val KEY_GESTURE_SIDE = "gesture_side"
+    private const val KEY_SWIPE_DISTANCE = "swipe_distance"
+    private const val KEY_MAX_DURATION = "max_duration"
+    private const val KEY_ANGLE_RATIO = "angle_ratio"
+    private const val KEY_EDGE_INSET = "edge_inset"
+    private const val KEY_HANDLE_SIZE = "handle_size"
+    private const val KEY_TAP_ACTION = "tap_action"
+    private const val KEY_INWARD_ACTION = "inward_action"
+    private const val KEY_OUTWARD_ACTION = "outward_action"
+    private const val KEY_HAPTICS = "haptics"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -31,8 +44,73 @@ object EdgeBarPrefs {
             ?.takeIf { it in EdgeBarContract.launchModes } ?: EdgeBarContract.MODE_STANDARD
 
     fun setLaunchMode(context: Context, mode: String) {
-        if (mode in EdgeBarContract.launchModes) {
-            prefs(context).edit().putString(KEY_LAUNCH_MODE, mode).apply()
+        if (mode in EdgeBarContract.launchModes) prefs(context).edit().putString(KEY_LAUNCH_MODE, mode).apply()
+    }
+
+    fun appLaunchMode(context: Context, pkg: String): String {
+        val mapping = prefs(context).getStringSet(KEY_APP_MODES, emptySet()).orEmpty()
+        return mapping.firstOrNull { it.startsWith("$pkg=") }?.substringAfter("=")
+            ?.takeIf { it in EdgeBarContract.launchModes } ?: launchMode(context)
+    }
+
+    fun setAppLaunchMode(context: Context, pkg: String, mode: String) {
+        if (mode !in EdgeBarContract.launchModes) return
+        val p = prefs(context)
+        val updated = p.getStringSet(KEY_APP_MODES, emptySet()).orEmpty()
+            .filterNot { it.startsWith("$pkg=") }.toMutableSet()
+        updated += "$pkg=$mode"
+        p.edit().putStringSet(KEY_APP_MODES, updated).apply()
+    }
+
+    fun gestureConfig(context: Context): Bundle {
+        val p = prefs(context)
+        return Bundle().apply {
+            putBoolean(EdgeBarContract.G_ENABLED, p.getBoolean(KEY_GESTURE_ENABLED, true))
+            putString(EdgeBarContract.G_SIDE, p.getString(KEY_GESTURE_SIDE, EdgeBarContract.SIDE_RIGHT))
+            putInt(EdgeBarContract.G_SWIPE_DISTANCE, p.getInt(KEY_SWIPE_DISTANCE, 44))
+            putInt(EdgeBarContract.G_MAX_DURATION, p.getInt(KEY_MAX_DURATION, 900))
+            putFloat(EdgeBarContract.G_ANGLE_RATIO, p.getFloat(KEY_ANGLE_RATIO, 1.25f))
+            putInt(EdgeBarContract.G_EDGE_INSET, p.getInt(KEY_EDGE_INSET, 32))
+            putInt(EdgeBarContract.G_HANDLE_SIZE, p.getInt(KEY_HANDLE_SIZE, 48))
+            putString(EdgeBarContract.G_TAP_ACTION, p.getString(KEY_TAP_ACTION, EdgeBarContract.ACTION_TOGGLE))
+            putString(EdgeBarContract.G_INWARD_ACTION, p.getString(KEY_INWARD_ACTION, EdgeBarContract.ACTION_OPEN))
+            putString(EdgeBarContract.G_OUTWARD_ACTION, p.getString(KEY_OUTWARD_ACTION, EdgeBarContract.ACTION_DISMISS))
+            putBoolean(EdgeBarContract.G_HAPTICS, p.getBoolean(KEY_HAPTICS, false))
         }
+    }
+
+    fun setGestureInt(context: Context, key: String, value: Int) {
+        val prefKey = when (key) {
+            EdgeBarContract.G_SWIPE_DISTANCE -> KEY_SWIPE_DISTANCE
+            EdgeBarContract.G_MAX_DURATION -> KEY_MAX_DURATION
+            EdgeBarContract.G_EDGE_INSET -> KEY_EDGE_INSET
+            EdgeBarContract.G_HANDLE_SIZE -> KEY_HANDLE_SIZE
+            else -> return
+        }
+        prefs(context).edit().putInt(prefKey, value).apply()
+    }
+
+    fun setGestureFloat(context: Context, key: String, value: Float) {
+        if (key == EdgeBarContract.G_ANGLE_RATIO) prefs(context).edit().putFloat(KEY_ANGLE_RATIO, value).apply()
+    }
+
+    fun setGestureString(context: Context, key: String, value: String) {
+        val pair = when (key) {
+            EdgeBarContract.G_SIDE -> KEY_GESTURE_SIDE to setOf(EdgeBarContract.SIDE_RIGHT, EdgeBarContract.SIDE_LEFT, EdgeBarContract.SIDE_BOTH)
+            EdgeBarContract.G_TAP_ACTION -> KEY_TAP_ACTION to setOf(EdgeBarContract.ACTION_NONE, EdgeBarContract.ACTION_OPEN, EdgeBarContract.ACTION_TOGGLE)
+            EdgeBarContract.G_INWARD_ACTION -> KEY_INWARD_ACTION to setOf(EdgeBarContract.ACTION_NONE, EdgeBarContract.ACTION_OPEN, EdgeBarContract.ACTION_TOGGLE)
+            EdgeBarContract.G_OUTWARD_ACTION -> KEY_OUTWARD_ACTION to setOf(EdgeBarContract.ACTION_NONE, EdgeBarContract.ACTION_DISMISS, EdgeBarContract.ACTION_TOGGLE)
+            else -> return
+        }
+        if (value in pair.second) prefs(context).edit().putString(pair.first, value).apply()
+    }
+
+    fun setGestureBoolean(context: Context, key: String, value: Boolean) {
+        val prefKey = when (key) {
+            EdgeBarContract.G_ENABLED -> KEY_GESTURE_ENABLED
+            EdgeBarContract.G_HAPTICS -> KEY_HAPTICS
+            else -> return
+        }
+        prefs(context).edit().putBoolean(prefKey, value).apply()
     }
 }
