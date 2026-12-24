@@ -13,9 +13,6 @@ import kotlin.math.roundToInt
 object BatteryUtils {
 
     private const val TAG = "BatteryUtils"
-    private const val EXTRA_MAX_CHARGING_CURRENT = "max_charging_current"
-    private const val EXTRA_MAX_CHARGING_VOLTAGE = "max_charging_voltage"
-
     private val SYSFS_CURRENT_PATHS = listOf(
         "/sys/class/power_supply/battery/current_now",
         "/sys/class/power_supply/usb/current_now",
@@ -72,33 +69,7 @@ object BatteryUtils {
                 }
             }
 
-            // 3. Fallback: Negotiated max_charging_current * max_charging_voltage from ACTION_BATTERY_CHANGED
-            if (intent != null) {
-                val rawCurrent = intent.getIntExtra(EXTRA_MAX_CHARGING_CURRENT, -1)
-                val rawVoltage = intent.getIntExtra(EXTRA_MAX_CHARGING_VOLTAGE, -1)
 
-                val amps = normalizeCurrentAmps(rawCurrent)
-                val volts = normalizeVoltageVolts(rawVoltage)
-
-                if (amps != null && volts != null) {
-                    val watts = amps * volts
-                    if (watts in 0.8..240.0) {
-                        return watts.roundToInt().coerceAtLeast(1).toDouble()
-                    }
-                }
-
-                if (amps != null) {
-                    val rawCellVoltage = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-                    val cellVolts = normalizeVoltageVolts(rawCellVoltage) ?: return null
-                    val effectiveVolts = if (cellVolts in 3.0..4.6 && amps <= 1.5) 5.0 else cellVolts
-                    val watts = amps * effectiveVolts
-                    if (watts in 0.8..240.0) {
-                        return watts.roundToInt().coerceAtLeast(1).toDouble()
-                    }
-                }
-
-
-            }
 
             null
         } catch (e: Exception) {
