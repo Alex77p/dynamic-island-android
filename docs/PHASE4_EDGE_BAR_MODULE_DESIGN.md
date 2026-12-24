@@ -104,7 +104,7 @@ Windowing behavior is similarly device- and app-dependent. Freeform and split-sc
 **Initial implementation added on the Phase 4 branch; CI and physical gesture validation pending.**
 
 - Adds a host-owned, default-off edge handle using the AccessibilityService overlay context.
-- The 18 dp touch target is inset from the physical right edge; it does not occupy the system-back gesture origin.
+- The transparent 48 dp touch target is inset from the physical right edge; only a narrow pill is visible, and the target does not begin at the system-back gesture origin.
 - Tap toggles the panel; an inward horizontal swipe opens it; an outward swipe dismisses it.
 - The handle is non-focusable and does not consume Android Back. The existing host renderer remains non-touchable; the handle is the only touch target in this milestone.
 - The gesture test is explicitly opt-in through the debug preview screen. Production default remains disabled until a user-facing setting is delivered.
