@@ -74,6 +74,7 @@ class EdgeBarPrefsTest {
         appearance.pillStyle = "glow"
         appearance.showPill = false
         appearance.handleYFraction = 0.63f
+        appearance.handleHorizontalOffset = 64
 
         val config = EdgeBarPrefs.gestureConfig(context)
         assertEquals(240, config.getInt(EdgeBarContract.G_HANDLE_HEIGHT_DP))
@@ -84,6 +85,7 @@ class EdgeBarPrefsTest {
         assertEquals("glow", config.getString(EdgeBarContract.G_PILL_STYLE))
         assertFalse(config.getBoolean(EdgeBarContract.G_SHOW_PILL))
         assertEquals(0.63f, config.getFloat(EdgeBarContract.G_Y_FRACTION), 0.001f)
+        assertEquals(64, config.getInt(EdgeBarContract.G_X_OFFSET_DP))
     }
 
     @Test
