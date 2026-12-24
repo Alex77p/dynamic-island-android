@@ -10,15 +10,22 @@ import org.robolectric.RobolectricTestRunner
 class EdgeBarContractTest {
     @Test fun acceptsAndNormalizesValidEntries() {
         val payload = EdgeBarPayload.create(
-            listOf(EdgeBarEntry("mail", "com.example.mail", "Mail", EdgeBarContract.MODE_WIDE))
+            listOf(EdgeBarEntry("mail", "com.example.mail", "Mail", EdgeBarContract.MODE_WIDE)),
+            enabled = true
         )
         val validated = EdgeBarContract.validate(payload)
         assertNotNull(validated)
         assertEquals(EdgeBarContract.PAYLOAD_VERSION, validated!!.getInt(EdgeBarContract.K_VERSION))
+        assertTrue(validated.getBoolean(EdgeBarContract.K_ENABLED))
         @Suppress("DEPRECATION")
         val entries = validated.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES)!!
         assertEquals(1, entries.size)
         assertEquals("com.example.mail", entries[0].getString(EdgeBarContract.K_PACKAGE))
+    }
+
+    @Test fun defaultsEdgeBarToDisabledWhenEnabledFlagIsMissing() {
+        val payload = EdgeBarPayload.create(listOf(EdgeBarEntry("mail", "com.example.mail", "Mail")))
+        assertFalse(EdgeBarContract.validate(payload)!!.getBoolean(EdgeBarContract.K_ENABLED))
     }
 
     @Test fun rejectsUnknownVersionAndUnknownLaunchMode() {
