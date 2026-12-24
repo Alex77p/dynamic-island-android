@@ -104,8 +104,7 @@ class IslandAccessibilityService : AccessibilityService() {
         } else {
             overlay?.detach(); overlay = null
             edgeBarGestureController?.detach(); edgeBarGestureController = null
-            edgeBarGestureController?.detach(); edgeBarGestureController = null
-        edgeBarRenderer?.detach(); edgeBarRenderer = null
+            edgeBarRenderer?.detach(); edgeBarRenderer = null
         }
         IslandToggleTile.refresh(this)
     }
@@ -173,6 +172,7 @@ class IslandAccessibilityService : AccessibilityService() {
         com.ajit.dynamicisland.core.modules.ModuleRegistry.stop()
         monitor?.stop(); monitor = null
         overlay?.detach(); overlay = null
+        edgeBarGestureController?.detach(); edgeBarGestureController = null
         edgeBarRenderer?.detach(); edgeBarRenderer = null
     }
 
