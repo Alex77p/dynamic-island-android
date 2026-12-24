@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         }
         activation.addView(enabledSwitch, matchWrap().apply { topMargin = dp(8) })
         activation.addView(text(
-            "When enabled, the host displays a small edge handle. Tap or swipe inward to open the panel; swipe outward to dismiss it. Android Back remains available.",
+            "When enabled, the host displays a small edge handle. Tap or swipe inward to open the panel; swipe outward, tap outside, or use the close control to dismiss it. The foreground app keeps normal Back behavior.",
             13f, 0xFF9EA8B8.toInt(), false
         ).apply { setPadding(0, dp(8), 0, dp(4)) })
 

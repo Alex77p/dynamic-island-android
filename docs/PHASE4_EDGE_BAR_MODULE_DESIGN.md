@@ -25,7 +25,7 @@ The first independent module scaffold is now present on the Phase 4 branch:
 - The module picker queries launcher activities only and caps the selected list at 12 entries; it does not request QUERY_ALL_PACKAGES.
 - The settings screen persists the enabled state, selected packages, and default launch mode locally.
 - The SDK payload now carries an explicit enabled bit. The host aggregates that state and owns the gesture handle and panel.
-- The host renderer makes the panel touchable only while shown and re-resolves the selected package at tap time. Windowed, Wide and Split-screen tile use a guarded best-effort freeform request with explicit bounds; a rejected request falls back to Standard. Last Used stores and reuses the effective mode, including a Standard fallback.
+- The host renderer makes the panel touchable only while shown and re-resolves the selected package at tap time. Windowed, Wide and Split-screen tile use a guarded best-effort freeform request with explicit bounds; a rejected request falls back to Standard. Last Used repeats the last accepted launch-mode request; a rejected freeform request is recorded as Standard, while Android may still ignore an accepted windowing hint.
 
 This is an implementation-in-progress, not a completed Phase 4 release. CI and on-device validation are still required. Per-app launch overrides and ordered favorites are implemented. Theme/icon customization, Android deep shortcuts, and broad OEM compatibility validation remain outside the current first-release implementation.
 
@@ -61,7 +61,7 @@ The launch-mode selector is a user preference, not a promise that Android or eve
 | **Windowed** | Request a freeform/floating window when the OS, device configuration, and target app permit it. | The request uses guarded reflection and may be blocked by Android hidden-API policy. |
 | **Wide** | Request a wider launch area/bounds while retaining a normal app task. | Treat bounds as a best-effort hint; Android may ignore or resize them, and orientation is not guaranteed. |
 | **Split-screen tile** | Request a half-width freeform tile positioned at the left side of the display. | This is not Android's native split-screen organizer; Android/OEM policy may reject or ignore freeform. |
-| **Last Used** | Reuse the last accepted launch-mode request recorded for that app; if none exists, use Standard. | A rejected freeform request is recorded as Standard, so Last Used reflects the actual fallback path. |
+| **Last Used** | Reuse the last accepted launch-mode request recorded for that app; if none exists, use Standard. | A rejected freeform request is recorded as Standard; a successfully accepted request may still be adjusted or ignored by Android. |
 
 Implementation rules:
 
@@ -95,7 +95,7 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 - Host renders only validated declarative entries; malformed, oversized, stale, or unauthorized payloads are rejected.
 - The edge gesture does not prevent Android Back navigation; where gesture support is unavailable, the fallback remains functional.
 - Global and per-app launch preferences persist across process restart and have deterministic precedence.
-- Standard launches through the normal launcher intent. Windowed, Wide and Split-screen tile are best-effort freeform requests with Standard fallback; Last Used reuses the recorded effective mode.
+- Standard launches through the normal launcher intent. Windowed, Wide and Split-screen tile are best-effort freeform requests with Standard fallback; Last Used repeats the last accepted launch-mode request; Android may still ignore a freeform hint.
 - No hidden-API exemptions, privileged settings, root, Shizuku, or ADB are required for launch modes.
 - Panel rows expose app labels to accessibility services, use touch targets above 48 dp, support system text scaling and reduced motion. Dynamic theme/icon customization remains open.
 - Current Robolectric tests cover SDK payload validation and preference defaults, ordered favorites, migration and per-app mode precedence. Action authorization, launch-mode fallback and lifecycle-specific tests remain open.
