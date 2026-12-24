@@ -41,7 +41,8 @@ internal data class EdgeBarGestureSettings(
     val pillOpacity: Int = 100,
     val pillStyle: String = "rounded",
     val showPill: Boolean = true,
-    val yFraction: Float = 0.5f
+    val yFraction: Float = 0.5f,
+    val horizontalOffsetDp: Int = 0
 ) {
     companion object {
         fun from(bundle: Bundle?): EdgeBarGestureSettings {
@@ -65,7 +66,8 @@ internal data class EdgeBarGestureSettings(
                 pillOpacity = bundle.getInt(C.G_OPACITY, 100).coerceIn(0, 100),
                 pillStyle = bundle.getString(C.G_PILL_STYLE, "rounded"),
                 showPill = bundle.getBoolean(C.G_SHOW_PILL, true),
-                yFraction = bundle.getFloat(C.G_Y_FRACTION, 0.5f).coerceIn(0.05f, 0.95f)
+                yFraction = bundle.getFloat(C.G_Y_FRACTION, 0.5f).coerceIn(0.05f, 0.95f),
+                horizontalOffsetDp = bundle.getInt(C.G_X_OFFSET_DP, 0).coerceIn(0, 96)
             )
         }
     }
@@ -183,7 +185,7 @@ class EdgeBarGestureController(
                     // settings/module update retries attachment without crashing the service.
                 }
             } else {
-                existing.params.x = dp(settings.edgeInsetDp)
+                existing.params.x = dp(settings.edgeInsetDp + settings.horizontalOffsetDp)
                 existing.params.width = dp(maxOf(settings.handleSizeDp, settings.handleWidthDp))
                 existing.params.height = dp(settings.handleHeightDp)
                 existing.params.y = ((settings.yFraction - 0.5f) * serviceContext.resources.displayMetrics.heightPixels).roundToInt()
@@ -220,7 +222,7 @@ class EdgeBarGestureController(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = (if (fromRight) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
-            x = dp(settings.edgeInsetDp)
+            x = dp(settings.edgeInsetDp + settings.horizontalOffsetDp)
             y = ((settings.yFraction - 0.5f) * serviceContext.resources.displayMetrics.heightPixels).roundToInt()
             title = if (fromRight) "DynamicIslandEdgeBarHandleRight" else "DynamicIslandEdgeBarHandleLeft"
         }
