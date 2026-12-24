@@ -35,21 +35,39 @@ class EdgeBarPreviewActivity : Activity() {
         }, params())
         status = TextView(this).apply { text = serviceStatus(); textSize = 14f }
         content.addView(status, params())
-        content.addView(button("Show renderer preview") {
+        content.addView(button("Show renderer preview") { _ ->
             val shown = IslandAccessibilityService.showEdgeBarDebugPreview()
             status.text = if (shown) "Preview requested. Check the screen edge." else
                 "Renderer unavailable. Enable the Dynamic Island accessibility service and turn the Island on, then retry."
         }, params())
-        content.addView(button("Hide / restore module entries") {
+        content.addView(button("Hide / restore module entries") { _ ->
             val restored = IslandAccessibilityService.restoreEdgeBarEntries()
             status.text = if (restored) "Preview cleared; real module entries restored." else
                 "Renderer unavailable. Enable the service and turn the Island on first."
         }, params())
-        content.addView(button("Open accessibility settings") {
+        val gestureButton = button(gestureButtonLabel()) { button ->
+            val enabled = !gesturesEnabled()
+            IslandAccessibilityService.setEdgeBarGesturesEnabled(this, enabled)
+            button.text = gestureButtonLabel()
+            status.text = if (enabled) {
+                "Gesture test enabled. Show the preview, then swipe inward from the inset handle. Swipe outward or tap the handle to dismiss."
+            } else {
+                "Gesture test disabled. No edge handle is attached."
+            }
+        }
+        content.addView(gestureButton, params())
+        content.addView(button("Open accessibility settings") { _ ->
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }, params())
         setContentView(content)
     }
+
+    private fun gesturesEnabled(): Boolean = getSharedPreferences(
+        "island", MODE_PRIVATE
+    ).getBoolean(IslandAccessibilityService.EDGE_BAR_GESTURES_ENABLED, false)
+
+    private fun gestureButtonLabel(): String =
+        if (gesturesEnabled()) "DISABLE EDGE GESTURE TEST" else "ENABLE EDGE GESTURE TEST"
 
     private fun serviceStatus(): String = if (IslandAccessibilityService.running) {
         "Accessibility service connected. The Island must also be switched on."
@@ -57,9 +75,9 @@ class EdgeBarPreviewActivity : Activity() {
         "Accessibility service is not connected. Enable it in Android Accessibility settings."
     }
 
-    private fun button(label: String, action: () -> Unit) = Button(this).apply {
+    private fun button(label: String, action: (Button) -> Unit) = Button(this).apply {
         text = label
-        setOnClickListener { action() }
+        setOnClickListener { action(this) }
     }
 
     private fun params() = LinearLayout.LayoutParams(
