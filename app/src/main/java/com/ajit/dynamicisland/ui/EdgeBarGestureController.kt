@@ -161,6 +161,14 @@ class EdgeBarGestureController(
         runCatching { wm.removeView(handle.view) }
     }
 
+    private fun horizontalOffsetDp(): Int {
+        val density = serviceContext.resources.displayMetrics.density.coerceAtLeast(0.1f)
+        val displayWidthDp = serviceContext.resources.displayMetrics.widthPixels / density
+        val handleWidthDp = maxOf(settings.handleSizeDp, settings.handleWidthDp)
+        val maxOffset = (displayWidthDp - handleWidthDp).toInt().coerceAtLeast(0)
+        return (settings.edgeInsetDp + settings.horizontalOffsetDp).coerceIn(0, maxOffset)
+    }
+
     private fun refreshAttachment() {
         val shouldAttach = enabled && available && settings.enabled
         val wantedSides = when (settings.side) {
@@ -185,7 +193,7 @@ class EdgeBarGestureController(
                     // settings/module update retries attachment without crashing the service.
                 }
             } else {
-                existing.params.x = dp(settings.edgeInsetDp + settings.horizontalOffsetDp)
+                existing.params.x = dp(horizontalOffsetDp())
                 existing.params.width = dp(maxOf(settings.handleSizeDp, settings.handleWidthDp))
                 existing.params.height = dp(settings.handleHeightDp)
                 existing.params.y = ((settings.yFraction - 0.5f) * serviceContext.resources.displayMetrics.heightPixels).roundToInt()
@@ -222,7 +230,7 @@ class EdgeBarGestureController(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = (if (fromRight) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
-            x = dp(settings.edgeInsetDp + settings.horizontalOffsetDp)
+            x = dp(horizontalOffsetDp())
             y = ((settings.yFraction - 0.5f) * serviceContext.resources.displayMetrics.heightPixels).roundToInt()
             title = if (fromRight) "DynamicIslandEdgeBarHandleRight" else "DynamicIslandEdgeBarHandleLeft"
         }
