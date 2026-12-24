@@ -25,7 +25,7 @@
             <meta-data android:name="com.ajit.dynamicisland.module.DESCRIPTION"
                 android:value="An on-device language model for Meeting Notes summaries and Smart Inbox. Runs offline; the internet is only used to download a model." />
             <meta-data android:name="com.ajit.dynamicisland.module.SETTINGS_ACTIVITY" android:value=".MainActivity" />
-            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Ajit Kumar Pal" />
+            <meta-data android:name="com.ajit.dynamicisland.module.DEVELOPER" android:value="Alex sefer" />
         </service>
 
         <!-- Every call is checked in code: only apps signed with the Dynamic Island key can use it. -->
