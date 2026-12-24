@@ -48,7 +48,7 @@ object BatteryUtils {
                 }
 
                 val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-                val cellVolts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts() ?: 4.0
+                val cellVolts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts() ?: return null
                 val amps = normalizeCurrentAmps(abs(rawCurrent))
 
                 if (amps != null && amps >= 0.1) {
@@ -65,7 +65,7 @@ object BatteryUtils {
             val sysfsAmps = readSysfsCurrentAmps()
             if (sysfsAmps != null && sysfsAmps >= 0.1) {
                 val rawVoltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-                val volts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts() ?: 4.0
+                val volts = normalizeVoltageVolts(rawVoltage) ?: readSysfsVoltageVolts() ?: return null
                 val watts = sysfsAmps * volts
                 if (watts in 0.8..240.0) {
                     return watts.roundToInt().coerceAtLeast(1).toDouble()
@@ -89,7 +89,7 @@ object BatteryUtils {
 
                 if (amps != null) {
                     val rawCellVoltage = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-                    val cellVolts = normalizeVoltageVolts(rawCellVoltage) ?: 5.0
+                    val cellVolts = normalizeVoltageVolts(rawCellVoltage) ?: return null
                     val effectiveVolts = if (cellVolts in 3.0..4.6 && amps <= 1.5) 5.0 else cellVolts
                     val watts = amps * effectiveVolts
                     if (watts in 0.8..240.0) {
