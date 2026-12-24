@@ -28,7 +28,7 @@
         android:label="@string/perm_host_label"
         android:description="@string/perm_host_desc"
         android:protectionLevel="signature" />
-    <uses-permission android:name="com.ajit.dynamicisland.permission.HOST" />
+    <uses-permission android:name="${applicationId}.permission.HOST" />
     <!-- "Uninstall" in Modules: without it Android ignores the request (Android 9+). Android still asks you to confirm. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
