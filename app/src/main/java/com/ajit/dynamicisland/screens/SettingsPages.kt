@@ -142,6 +142,8 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 }.setNegativeButton("Cancel", null).show()
         })
 
+        media.add(hig.action("Interactive music preview") { showMusicPreview() })
+
         val spring = hig.section(column, "Liquid spring motion", "Tune how the pill expands and contracts. Android's reduced-motion setting still takes priority.")
         slider(spring, "Spring stiffness", Prefs.SPRING_STIFFNESS, 200f, 1200f, 500f)
         slider(spring, "Damping ratio", Prefs.SPRING_DAMPING, 40f, 120f, 72f, "%")
@@ -162,6 +164,176 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
         slider(fit, "Move down", Prefs.OFFSET_Y, -20f, 40f, 0f, " dp")
         val r = hig.section(column)
         r.add(hig.action("Reset look and position", destructive = true) { prefs.resetLook(); build(PAGE_LOOK) })
+    }
+
+
+    /**
+     * Local demo player: it has no MediaController reference, so preview controls
+     * and seeking can never affect another app's active playback session.
+     */
+    private fun showMusicPreview() {
+        val density = a.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density + 0.5f).toInt()
+        val tracks = listOf(
+            Triple("Midnight Drive", "Neon Avenue", 214_000L),
+            Triple("Ocean Between Us", "The Satellites", 187_000L),
+            Triple("Afterglow", "Paper Planets", 242_000L)
+        )
+        var trackIndex = 0
+        var positionMs = 42_000L
+        var playing = true
+        fun durationMs() = tracks[trackIndex].third
+        val alignment = when (prefs.mediaControlAlignment) {
+            "START" -> android.view.Gravity.START
+            "END" -> android.view.Gravity.END
+            else -> android.view.Gravity.CENTER
+        }
+        val foreground = Color.WHITE
+        val secondary = 0xFFD7D7DC.toInt()
+        val root = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF17171B.toInt()); cornerRadius = dp(22).toFloat()
+            }
+        }
+        val art = android.widget.FrameLayout(a).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF473C8B.toInt(), 0xFFB34E76.toInt(), 0xFFE29B58.toInt())
+            ).apply { cornerRadius = dp(18).toFloat() }
+            clipToOutline = true
+            minimumHeight = dp(150)
+        }
+        art.addView(android.widget.TextView(a).apply {
+            text = "♪"; textSize = 54f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xDFFFFFFF.toInt())
+        }, android.widget.FrameLayout.LayoutParams(-1, -1))
+        if (android.os.Build.VERSION.SDK_INT >= 31 && prefs.blurMediaArt) {
+            art.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                dp(9).toFloat(), dp(9).toFloat(), android.graphics.Shader.TileMode.CLAMP
+            ))
+        }
+        val title = android.widget.TextView(a).apply {
+            text = tracks[trackIndex].first; textSize = 17f
+            setTextColor(foreground); setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = alignment; maxLines = 1
+        }
+        val artist = android.widget.TextView(a).apply {
+            text = tracks[trackIndex].second; textSize = 13f; setTextColor(secondary); gravity = alignment
+        }
+        val coverAndTitle = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; gravity = alignment
+            addView(art, LinearLayout.LayoutParams(-1, dp(150)))
+            addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            addView(artist, LinearLayout.LayoutParams(-1, -2))
+        }
+        val progress = android.widget.SeekBar(a).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(foreground)
+            thumbTintList = android.content.res.ColorStateList.valueOf(foreground)
+        }
+        val times = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        val elapsed = android.widget.TextView(a).apply { setTextColor(secondary); textSize = 11f }
+        val remaining = android.widget.TextView(a).apply { setTextColor(secondary); textSize = 11f; gravity = android.view.Gravity.END }
+        times.addView(elapsed, LinearLayout.LayoutParams(0, -2, 1f))
+        times.addView(remaining, LinearLayout.LayoutParams(0, -2, 1f))
+        val timeline = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(progress, LinearLayout.LayoutParams(-1, dp(28)))
+            addView(times, LinearLayout.LayoutParams(-1, -2))
+        }
+        val controls = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = alignment
+            scaleX = prefs.mediaControlsScale; scaleY = prefs.mediaControlsScale
+        }
+        fun control(label: String, description: String, size: Int, action: () -> Unit) {
+            controls.addView(android.widget.TextView(a).apply {
+                text = label; textSize = if (label == "Ⅱ" || label == "▶") 25f else 21f
+                setTextColor(foreground); gravity = android.view.Gravity.CENTER
+                contentDescription = description
+                background = androidx.core.content.ContextCompat.getDrawable(a, R.drawable.ripple_round)
+                setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(dp(size), dp(48)).apply {
+                marginStart = dp(8); marginEnd = dp(8)
+            })
+        }
+        val playButton = android.widget.TextView(a).apply {
+            text = "Ⅱ"; textSize = 25f; setTextColor(foreground); gravity = android.view.Gravity.CENTER
+            background = androidx.core.content.ContextCompat.getDrawable(a, R.drawable.ripple_round)
+            contentDescription = "Toggle demo playback"
+        }
+        control("⏮", "Previous demo track", 44) {
+            trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
+            positionMs = 0L; refreshPreview()
+        }
+        controls.addView(playButton, LinearLayout.LayoutParams(dp(52), dp(48)).apply {
+            marginStart = dp(8); marginEnd = dp(8)
+        })
+        control("⏭", "Next demo track", 44) {
+            trackIndex = (trackIndex + 1) % tracks.size
+            positionMs = 0L; refreshPreview()
+        }
+        playButton.setOnClickListener {
+            playing = !playing
+            playButton.text = if (playing) "Ⅱ" else "▶"
+        }
+        val lyrics = android.widget.TextView(a).apply {
+            text = "♪  The city lights are fading\n♪  But we're still wide awake"
+            textSize = 13f * prefs.mediaLyricsScale
+            setTextColor(foreground); gravity = android.view.Gravity.CENTER; maxLines = 2
+            visibility = if (prefs.showMediaLyrics) View.VISIBLE else View.GONE
+        }
+        val layers = mapOf(
+            "COVER_AND_TITLE" to coverAndTitle,
+            "SLIDER" to timeline,
+            "CONTROLS" to controls,
+            "LYRICS" to lyrics
+        )
+        prefs.mediaLayersOrder.forEach { key ->
+            layers[key]?.let { layer ->
+                root.addView(layer, LinearLayout.LayoutParams(-1, -2).apply {
+                    if (key != "SLIDER") topMargin = dp(10)
+                })
+            }
+        }
+        fun format(ms: Long): String {
+            val seconds = (ms / 1000).coerceAtLeast(0)
+            return "%d:%02d".format(seconds / 60, seconds % 60)
+        }
+        fun refreshPreview() {
+            title.text = tracks[trackIndex].first
+            artist.text = tracks[trackIndex].second
+            progress.progress = (positionMs * 1000 / durationMs()).toInt()
+            elapsed.text = format(positionMs)
+            remaining.text = "-${format(durationMs() - positionMs)}"
+        }
+        refreshPreview()
+        progress.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
+                if (fromUser) { positionMs = durationMs() * value / 1000; refreshPreview() }
+            }
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
+        })
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val ticker = object : Runnable {
+            override fun run() {
+                if (playing) {
+                    positionMs = if (positionMs + 1000L >= durationMs()) 0L else positionMs + 1000L
+                    refreshPreview()
+                }
+                handler.postDelayed(this, 1000L)
+            }
+        }
+        val dialog = MaterialAlertDialogBuilder(a)
+            .setTitle("Music player · Live demo")
+            .setView(root)
+            .setPositiveButton("Close", null)
+            .create()
+        dialog.setOnShowListener { handler.postDelayed(ticker, 1000L) }
+        dialog.setOnDismissListener { handler.removeCallbacks(ticker) }
+        dialog.show()
     }
 
     private fun check() = hig.text("✓", Hig.Style.HEADLINE, hig.blue)
