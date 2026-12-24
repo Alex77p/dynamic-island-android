@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <application
         android:allowBackup="false"
         android:label="Battery"
@@ -23,7 +24,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:permission="com.ajit.dynamicisland.permission.HOST"
+            android:permission="${hostPermission}"
             android:label="Battery"
             android:excludeFromRecents="false" />
     </application>
