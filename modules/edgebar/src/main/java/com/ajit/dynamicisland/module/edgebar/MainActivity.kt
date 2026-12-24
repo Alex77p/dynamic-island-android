@@ -109,6 +109,7 @@ class MainActivity : AppCompatActivity() {
         addAppearanceSlider(appearance, "Pill thickness", appearancePrefs.pillWidth, 1, 10, "") { appearancePrefs.pillWidth = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Opacity", appearancePrefs.panelOpacity, 0, 100, "%") { appearancePrefs.panelOpacity = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Vertical position", (appearancePrefs.handleYFraction * 100).toInt(), 5, 95, "%") { appearancePrefs.handleYFraction = it / 100f; preview.refreshPreview(); EdgeBarModule.refresh(this) }
+        addAppearanceSlider(appearance, "Horizontal position", appearancePrefs.handleHorizontalOffset, 0, 96, "dp") { appearancePrefs.handleHorizontalOffset = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         appearance.addView(button("Pill style · ${appearancePrefs.pillStyle}") {
             val labels = arrayOf("Rounded", "Arc", "Glow", "Minimal", "Capsule")
             val values = arrayOf("rounded", "arc", "glow", "minimal", "capsule")
