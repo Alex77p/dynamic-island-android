@@ -180,12 +180,14 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
                 ImageView(ctx).apply { setImageDrawable(a.icon.copy()) }, LinearLayout.LayoutParams(dp(20), dp(20))
             )
         }
-        col.addView(header)
-
-        // Media controls
+        // Media gets a single artwork-backed composition so its title/artwork, timeline,
+        // controls and lyrics can all be reordered together. Other activity headers stay unchanged.
         if (a.kind == Kind.MEDIA && a.media != null) {
-            col.addView(mediaSection(a), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        } else if (a.progress >= 0) {
+            col.addView(mediaSection(a, header), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        } else {
+            col.addView(header)
+        }
+        if (a.kind != Kind.MEDIA && a.progress >= 0) {
             col.addView(LineProgress(ctx).apply { color = a.accent; progress = a.progress },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(12) })
         }
@@ -216,7 +218,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
         return col
     }
 
-    private fun mediaSection(a: IslandActivity): View {
+    private fun mediaSection(a: IslandActivity, coverAndTitle: View): View {
         val c = a.media!!
         val hasArt = a.image != null
         val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt)
@@ -283,7 +285,19 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
             }
         }
         tick(); host.addTicker(tick)
-        val layers = mapOf("SLIDER" to sliderLayer, "CONTROLS" to controls, "LYRICS" to lyric)
+        progress.contentDescription = "Seek through media"
+        progress.isClickable = true
+        progress.setOnTouchListener { view, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && view.width > 0) {
+                val duration = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+                if (duration > 0L) {
+                    val fraction = (event.x / view.width.toFloat()).coerceIn(0f, 1f)
+                    runCatching { c.transportControls.seekTo((duration * fraction).toLong()) }
+                }
+                true
+            } else event.actionMasked == android.view.MotionEvent.ACTION_DOWN || event.actionMasked == android.view.MotionEvent.ACTION_MOVE
+        }
+        val layers = mapOf("COVER_AND_TITLE" to coverAndTitle, "SLIDER" to sliderLayer, "CONTROLS" to controls, "LYRICS" to lyric)
         prefs.mediaLayersOrder.forEach { key ->
             val view = layers[key] ?: return@forEach
             if (key == "LYRICS" && (!prefs.showMediaLyrics || a.lyrics.isEmpty())) return@forEach

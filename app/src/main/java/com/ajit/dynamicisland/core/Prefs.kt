@@ -84,9 +84,9 @@ class Prefs(context: Context) {
     val showMediaLyrics get() = b(SHOW_MEDIA_LYRICS, true)
     val onlineLyrics get() = b(ONLINE_LYRICS, false)
     val mediaControlAlignment get() = sp.getString(MEDIA_CONTROL_ALIGNMENT, "CENTER") ?: "CENTER"
-    val mediaLayersOrder get() = (sp.getString(MEDIA_LAYERS_ORDER, "SLIDER,CONTROLS,LYRICS") ?: "SLIDER,CONTROLS,LYRICS")
-        .split(',').filter { it in setOf("SLIDER", "CONTROLS", "LYRICS") }.distinct()
-        .let { order -> order + listOf("SLIDER", "CONTROLS", "LYRICS").filterNot { it in order } }
+    val mediaLayersOrder get() = (sp.getString(MEDIA_LAYERS_ORDER, "COVER_AND_TITLE,SLIDER,CONTROLS,LYRICS") ?: "COVER_AND_TITLE,SLIDER,CONTROLS,LYRICS")
+        .split(',').filter { it in setOf("COVER_AND_TITLE", "SLIDER", "CONTROLS", "LYRICS") }.distinct()
+        .let { order -> order + listOf("COVER_AND_TITLE", "SLIDER", "CONTROLS", "LYRICS").filterNot { it in order } }
     val mediaControlsScale get() = sp.getInt(MEDIA_CONTROLS_SCALE, 100).coerceIn(70, 130) / 100f
     val mediaLyricsScale get() = sp.getInt(MEDIA_LYRICS_SCALE, 100).coerceIn(70, 150) / 100f
     val springStiffness get() = sp.getInt(SPRING_STIFFNESS, 500).coerceIn(200, 1200)

@@ -122,8 +122,18 @@ class SettingsPages(private val a: AppCompatActivity, private val hig: Hig, priv
                 }.setNegativeButton("Cancel", null).show()
         })
         media.add(hig.nav("Media layer order", value = prefs.mediaLayersOrder.joinToString(" → ") { it.lowercase().replaceFirstChar { ch -> ch.uppercase() } }) {
-            val orders = arrayOf("SLIDER,CONTROLS,LYRICS", "LYRICS,SLIDER,CONTROLS", "CONTROLS,SLIDER,LYRICS", "SLIDER,LYRICS,CONTROLS")
-            val labels = arrayOf("Progress → Controls → Lyrics", "Lyrics → Progress → Controls", "Controls → Progress → Lyrics", "Progress → Lyrics → Controls")
+            val orders = arrayOf(
+                "COVER_AND_TITLE,SLIDER,CONTROLS,LYRICS",
+                "SLIDER,COVER_AND_TITLE,CONTROLS,LYRICS",
+                "CONTROLS,COVER_AND_TITLE,SLIDER,LYRICS",
+                "COVER_AND_TITLE,LYRICS,SLIDER,CONTROLS"
+            )
+            val labels = arrayOf(
+                "Artwork and title → Progress → Controls → Lyrics",
+                "Progress → Artwork and title → Controls → Lyrics",
+                "Controls → Artwork and title → Progress → Lyrics",
+                "Artwork and title → Lyrics → Progress → Controls"
+            )
             val selected = orders.indexOf(prefs.sp.getString(Prefs.MEDIA_LAYERS_ORDER, orders[0])).coerceAtLeast(0)
             MaterialAlertDialogBuilder(a).setTitle("Media layer order")
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
