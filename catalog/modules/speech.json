@@ -4,7 +4,7 @@
   "icon": "🗣",
   "package": "com.ajit.dynamicisland.module.speech",
   "summary": "Hindi and Hinglish speech-to-text on your phone, used by Meeting Notes.",
-  "developer": "Ajit Kumar Pal",
+  "developer": "Alex sefer",
   "firstParty": true,
   "repo": "https://github.com/Alex77p/dynamic-island-android/tree/main/modules/speech",
   "download": "https://github.com/Alex77p/dynamic-island-android/releases/latest",
