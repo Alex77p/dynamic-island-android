@@ -64,6 +64,29 @@ class EdgeBarPrefsTest {
     }
 
     @Test
+    fun appearancePreferencesArePublishedForTheHost() {
+        val appearance = EdgeBarAppearancePrefs(context)
+        appearance.handleHeight = 240
+        appearance.handleWidth = 64
+        appearance.pillWidth = 7
+        appearance.pillColor = "#FF22D3EE"
+        appearance.panelOpacity = 72
+        appearance.pillStyle = "glow"
+        appearance.showPill = false
+        appearance.handleYFraction = 0.63f
+
+        val config = EdgeBarPrefs.gestureConfig(context)
+        assertEquals(240, config.getInt(EdgeBarContract.G_HANDLE_HEIGHT_DP))
+        assertEquals(64, config.getInt(EdgeBarContract.G_HANDLE_WIDTH_DP))
+        assertEquals(7, config.getInt(EdgeBarContract.G_PILL_WIDTH))
+        assertEquals("#FF22D3EE", config.getString(EdgeBarContract.G_PILL_COLOR))
+        assertEquals(72, config.getInt(EdgeBarContract.G_OPACITY))
+        assertEquals("glow", config.getString(EdgeBarContract.G_PILL_STYLE))
+        assertFalse(config.getBoolean(EdgeBarContract.G_SHOW_PILL))
+        assertEquals(0.63f, config.getFloat(EdgeBarContract.G_Y_FRACTION), 0.001f)
+    }
+
+    @Test
     fun rejectsUnknownLaunchModes() {
         EdgeBarPrefs.setLaunchMode(context, "force_freeform")
         EdgeBarPrefs.setAppLaunchMode(context, "com.example.app", "force_freeform")

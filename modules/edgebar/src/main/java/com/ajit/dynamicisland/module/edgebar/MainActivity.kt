@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
                 }.setNegativeButton("Cancel", null).show()
         }, matchWrap())
         addAppearanceSlider(appearance, "Handle height", appearancePrefs.handleHeight, 48, 520, "dp") { appearancePrefs.handleHeight = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
-        addAppearanceSlider(appearance, "Touch-zone width", appearancePrefs.handleWidth, 5, 50, "dp") { appearancePrefs.handleWidth = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
+        addAppearanceSlider(appearance, "Touch-zone width", appearancePrefs.handleWidth, 40, 72, "dp") { appearancePrefs.handleWidth = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Pill thickness", appearancePrefs.pillWidth, 1, 10, "") { appearancePrefs.pillWidth = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Opacity", appearancePrefs.panelOpacity, 0, 100, "%") { appearancePrefs.panelOpacity = it; preview.refreshPreview(); EdgeBarModule.refresh(this) }
         addAppearanceSlider(appearance, "Vertical position", (appearancePrefs.handleYFraction * 100).toInt(), 5, 95, "%") { appearancePrefs.handleYFraction = it / 100f; preview.refreshPreview(); EdgeBarModule.refresh(this) }

@@ -176,3 +176,22 @@ Windowing behavior is similarly device- and app-dependent. Windowed, Wide and th
 - Broad app-drawer replacement or unrestricted package enumeration.
 - Hidden-API exemptions, privileged device settings, or forced unsupported window modes.
 - Requiring root, Shizuku, ADB, or privileged system APIs.
+
+
+## Smart Edge source reuse — appearance layer
+
+The Edge Bar module now includes an adapted version of Smart Edge's live handle preview
+(EdgeHandlePreviewView.kt) and its corresponding appearance settings. The upstream
+preview is retained under the MIT terms and attributed in
+modules/edgebar/THIRD_PARTY_NOTICES.md.
+
+The module stores only the preview/appearance fields it uses. It publishes validated
+appearance values through the existing module payload; the host-owned gesture surface
+renders the configured pill, color, opacity, thickness, height, side and vertical position.
+The touch classifier and gesture actions are unchanged by this appearance integration.
+
+Independent Smart Edge overlay/accessibility/notification services and root/Shizuku
+automation are not copied into the module. The host continues to own its single overlay
+and accessibility service. No additional runtime permission is introduced.
+
+Physical behavior remains reserved for the final Maturing workstream.

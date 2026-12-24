@@ -19,8 +19,8 @@ class EdgeBarAppearancePrefs(context: Context) {
         set(value) { prefs.edit().putInt(KEY_HANDLE_HEIGHT, value.coerceIn(48, 520)).apply() }
 
     var handleWidth: Int
-        get() = prefs.getInt(KEY_HANDLE_WIDTH, 18)
-        set(value) { prefs.edit().putInt(KEY_HANDLE_WIDTH, value.coerceIn(5, 50)).apply() }
+        get() = prefs.getInt(KEY_HANDLE_WIDTH, 48)
+        set(value) { prefs.edit().putInt(KEY_HANDLE_WIDTH, value.coerceIn(40, 72)).apply() }
 
     var pillWidth: Int
         get() = prefs.getInt(KEY_PILL_WIDTH, 4)
@@ -64,7 +64,7 @@ class EdgeBarAppearancePrefs(context: Context) {
 
         private const val KEY_SIDE = "appearance_side"
         private const val KEY_HANDLE_HEIGHT = "appearance_handle_height"
-        private const val KEY_HANDLE_WIDTH = "appearance_handle_width"
+        private const val KEY_HANDLE_WIDTH = "handle_size"
         private const val KEY_PILL_WIDTH = "appearance_pill_width"
         private const val KEY_PILL_COLOR = "appearance_pill_color"
         private const val KEY_PANEL_OPACITY = "appearance_opacity"

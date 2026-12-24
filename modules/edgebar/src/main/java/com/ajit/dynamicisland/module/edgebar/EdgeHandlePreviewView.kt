@@ -211,7 +211,7 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
         val handleBottom = centerY + handleHeightPx / 2f
 
         // Soft translucent touch-zone rectangle behind the pill
-        val triggerFraction = (panelPrefs.handleWidth.coerceIn(5, 50) / 140f)
+        val triggerFraction = (panelPrefs.handleWidth.coerceIn(40, 72) / 140f)
         val triggerWidthPx = (screenW * triggerFraction).coerceIn(6f * density, screenW * 0.36f)
         if (isRightEdge) {
             touchZoneRect.set(
