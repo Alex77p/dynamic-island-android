@@ -22,7 +22,7 @@ implementation("com.github.Alex77p.dynamic-island-android:module-sdk:v2.0.0")
 1. **Add the SDK** from JitPack, as above.
 2. **Declare a service** with the `com.ajit.dynamicisland.action.MODULE` intent filter and a description.
 3. **Extend `IslandModuleService`**: list your `tools`, post `IslandCard`s and an `IslandTile`, handle `onAction`.
-4. **Test** against a debug island with the `TRUST_ANY_HOST` meta-data and **Modules → Allow unverified modules** on. Remove that meta-data before you release.
+4. **Test** against a debug host by setting the module service's `com.ajit.dynamicisland.module.HOST_PACKAGE` metadata to the debug host application ID (for this project, `com.ajit.dynamicisland.debug`). The debug host and module must share the same debug signing certificate. Release modules should omit this override and keep the production host package/certificate check. Do not ship `TRUST_ANY_HOST` in a release build.
 5. **Release** a signed APK on GitHub and open a pull request that adds `catalog/modules/<id>.json`. An automated review checks it; once a maintainer merges it, your module appears in **Modules → Get more** within a day for people with the Updater module, and in the next island release for everyone else.
 
 ## How a module talks to the island
