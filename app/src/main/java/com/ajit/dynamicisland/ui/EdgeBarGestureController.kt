@@ -38,6 +38,7 @@ internal object EdgeBarGestureClassifier {
  */
 class EdgeBarGestureController(
     context: Context,
+    private val onOpen: () -> Unit,
     private val onToggle: () -> Unit,
     private val onDismiss: () -> Unit
 ) {
@@ -130,7 +131,7 @@ class EdgeBarGestureController(
                     dx, dy, event.eventTime - downAt, density
                 )
                 when (gesture) {
-                    EdgeBarGesture.OPEN -> onToggle()
+                    EdgeBarGesture.OPEN -> onOpen()
                     EdgeBarGesture.DISMISS -> onDismiss()
                     EdgeBarGesture.TAP -> handle.performClick()
                     EdgeBarGesture.NONE -> Unit
