@@ -91,6 +91,8 @@ object ModuleRegistry {
 
     private val _edgeBarEntries = MutableStateFlow<List<EdgeBarEntry>>(emptyList())
     val edgeBarEntries: StateFlow<List<EdgeBarEntry>> = _edgeBarEntries
+    private val _edgeBarEnabled = MutableStateFlow(false)
+    val edgeBarEnabled: StateFlow<Boolean> = _edgeBarEnabled
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -303,6 +305,7 @@ object ModuleRegistry {
         var described: Bundle? = null
         var tile: ModuleTile? = null
         var edgeBarPayload: Bundle? = null
+        var edgeBarEnabled: Boolean = false
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -325,6 +328,7 @@ object ModuleRegistry {
             module = null
             tile = null
             edgeBarPayload = null
+            edgeBarEnabled = false
             clearCards(this)
             publish()
         }
@@ -391,6 +395,7 @@ object ModuleRegistry {
     private fun clearCards(c: Conn) {
         c.tile = null
         c.edgeBarPayload = null
+        c.edgeBarEnabled = false
         c.cards.toList().forEach { IslandRepository.remove(activityId(c.info.pkg, it)) }
         c.cards.clear()
     }
@@ -417,11 +422,11 @@ object ModuleRegistry {
         override fun setEdgeBar(payload: Bundle?) {
             if (payload == null || Binder.getCallingUid() != c.uid) return
             val validated = EdgeBarContract.validate(payload) ?: return
-            main.post { if (c.module != null) { c.edgeBarPayload = validated; publish() } }
+            main.post { if (c.module != null) { c.edgeBarPayload = validated; c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false); publish() } }
         }
         override fun clearEdgeBar() {
             if (Binder.getCallingUid() != c.uid) return
-            main.post { c.edgeBarPayload = null; publish() }
+            main.post { c.edgeBarPayload = null; c.edgeBarEnabled = false; publish() }
         }
     }
 
@@ -554,9 +559,11 @@ object ModuleRegistry {
 
         // Flatten approved, connected modules' bounded declarative contributions for the host renderer.
         val edgeEntries = ArrayList<EdgeBarEntry>()
+        var edgeEnabled = false
         conns.values.forEach { conn ->
             val payload = conn.edgeBarPayload
             if (conn.module != null && payload != null) {
+                edgeEnabled = edgeEnabled || conn.edgeBarEnabled
                 @Suppress("DEPRECATION")
                 val bundled = payload.getParcelableArrayList<Bundle>(EdgeBarContract.K_ENTRIES) ?: arrayListOf()
                 bundled.forEach { item ->
@@ -569,6 +576,7 @@ object ModuleRegistry {
             }
         }
         _edgeBarEntries.value = edgeEntries.distinctBy { it.packageName }.take(EdgeBarContract.MAX_ENTRIES)
+        _edgeBarEnabled.value = edgeEnabled
     }
 
     @Volatile private var preview = false
