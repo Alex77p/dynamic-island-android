@@ -71,7 +71,7 @@ class MediaTracker(
     }
 
     private fun onMain(action: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) action() else handler.post(action)
+        if (Looper.myLooper() == Looper.getMainLooper()) action() else handler.post { action() }
     }
 
     private fun clearControllers() {
@@ -92,7 +92,7 @@ class MediaTracker(
                 runCatching { controller.unregisterCallback(callback) }
             }
         }
-        if (lastPlaying !in tokens) lastPlaying = null
+        if (lastPlaying?.let { it !in tokens } == true) lastPlaying = null
 
         snapshot.forEach { controller ->
             val token = controller.sessionToken
