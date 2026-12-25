@@ -15,7 +15,7 @@
     {
       "icon": "🎵",
       "title": "Now playing",
-      "summary": "Any music or video app: artwork colour, animated bars, seek progress, play/pause/skip",
+      "summary": "Any music or video app: artwork colour, animated bars, seek progress, play/pause/skip, plus an isolated interactive customization preview",
       "since": "1.0"
     },
     {
@@ -203,9 +203,9 @@
       "icon": "▏",
       "name": "Edge Bar",
       "package": "com.ajit.dynamicisland.module.edgebar",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "apk": "Island-Module-EdgeBar",
-      "summary": "A standalone app launcher panel managed from the Dynamic Island Modules tab. Select up to 12 apps, enable the host-owned edge handle and choose a default launch mode.",
+      "summary": "A standalone app launcher panel with adjustable horizontal placement and a separate custom tile collection. Add, reorder and remove app shortcuts, supported Android Settings destinations and Automation Bridge triggers.",
       "links": [
         "Choose apps",
         "Enable Edge Bar"
