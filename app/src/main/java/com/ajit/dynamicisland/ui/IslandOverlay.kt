@@ -174,10 +174,12 @@ class IslandOverlay(
         title = "DynamicIslandTouch"
     }
 
+    // Keep the immutable baseline separate from temporary touch-fallback and input flags.
+    private val drawingWindowBaseFlags = params.flags
+    private val touchWindowBaseFlags = touchParams.flags
+
     // ---- state
     private var attached = false
-    // View hierarchy is retained across detach/reattach; never add the same child twice.
-    private var viewsInitialized = false
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         if (attached) handler.post { refresh() }
     }
@@ -229,7 +231,15 @@ class IslandOverlay(
     // ------------------------------------------------------------------ lifecycle
 
     fun attach() {
-        if (attached) return
+        if (attached) {
+            // A drawing window may have survived while its touch window failed to attach.
+            // Retry only the missing window; do not rebuild the retained view hierarchy.
+            if (OverlayWindowPolicy.shouldRetryTouchWindow(attached, touchAttached)) attachTouchWindow()
+            return
+        }
+        params.flags = OverlayWindowPolicy.drawingFlags(drawingWindowBaseFlags, touchable = false, fallback = false)
+        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = false)
+        root.setOnTouchListener(null)
         geo = computeGeo()
         if (compactLeft.parent == null) compactRow.addView(compactLeft, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         if (compactGap.parent == null) compactRow.addView(compactGap, LinearLayout.LayoutParams(geo.camGap, 1))
@@ -283,7 +293,6 @@ class IslandOverlay(
             v.onApplyWindowInsets(insets)
         }
 
-        viewsInitialized = true
         curW = geo.idleW; curH = geo.idleH; curR = geo.idleH / 2f
         applyPill(curW, curH, curR)
         try {
@@ -295,30 +304,19 @@ class IslandOverlay(
             IslandDebug.overlayAttached = "FAILED: ${e.javaClass.simpleName}: ${e.message}"
             return
         }
-        try {
-            wm.addView(touchView, touchParams)
-            touchAttached = true
-        } catch (e: Exception) {
-            // Without the touch window, let the drawing window take touches itself so the island still works.
-            IslandDebug.overlayAttached = "yes (touch window FAILED: ${e.javaClass.simpleName}: ${e.message})"
-            root.setOnTouchListener { _, ev ->
-                if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
-                false
-            }
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        }
+        attachTouchWindow()
         setWindow(curW, curH)
         refresh()
     }
 
     fun detach() {
-        // Capture window ownership before clearing state so repeated detach calls are harmless.
+        // Capture ownership before clearing state so repeated detach calls are harmless.
         val removeTouchWindow = touchAttached
         val removeDrawingWindow = attached
-        if (!removeTouchWindow && !removeDrawingWindow && !viewsInitialized) return
+        if (!removeTouchWindow && !removeDrawingWindow) return
 
         if (input != null) endInput()
-        prefs.sp.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        if (removeDrawingWindow) prefs.sp.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         stopTicking()
         tickers.clear()
         handler.removeCallbacksAndMessages(null)
@@ -326,6 +324,9 @@ class IslandOverlay(
         // Cancel both property animators and view-owned animations; none may outlive this attachment.
         attached = false
         touchAttached = false
+        root.setOnTouchListener(null)
+        params.flags = drawingWindowBaseFlags
+        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = false)
         animator?.cancel(); animator = null
         springAnimator?.cancel(); springAnimator = null
         edgeAnimator?.cancel(); edgeAnimator = null
@@ -337,7 +338,37 @@ class IslandOverlay(
         if (removeTouchWindow) try { wm.removeView(touchView) } catch (_: Exception) {}
         if (removeDrawingWindow) try { wm.removeView(root) } catch (_: Exception) {}
         drawApplied = ""; touchApplied = ""
-        IslandDebug.overlayAttached = "no"
+        if (removeDrawingWindow || removeTouchWindow) IslandDebug.overlayAttached = "no"
+    }
+
+    /**
+     * Attach the optional touch window, or preserve the drawing-window fallback if WindowManager
+     * rejects it. Calling this again after a transient failure retries without duplicating views.
+     */
+    private fun attachTouchWindow() {
+        if (!attached || touchAttached) return
+        val drawingTouchable = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0
+        params.flags = OverlayWindowPolicy.drawingFlags(
+            drawingWindowBaseFlags, touchable = drawingTouchable, fallback = false
+        )
+        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = drawingTouchable)
+        try {
+            wm.addView(touchView, touchParams)
+            touchAttached = true
+            root.setOnTouchListener(null)
+            IslandDebug.overlayAttached = "yes"
+        } catch (e: Exception) {
+            // Without the touch window, let the drawing window take touches itself so the island still works.
+            root.setOnTouchListener { _, ev ->
+                if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
+                false
+            }
+            params.flags = OverlayWindowPolicy.drawingFlags(
+                drawingWindowBaseFlags, touchable = drawingTouchable, fallback = true
+            )
+            IslandDebug.overlayAttached = "yes (touch window FAILED: ${e.javaClass.simpleName}: ${e.message})"
+        }
+        setWindow(curW, curH)
     }
 
     fun onSettingsChanged() {
