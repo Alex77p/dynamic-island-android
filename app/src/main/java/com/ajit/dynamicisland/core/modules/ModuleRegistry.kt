@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.ajit.dynamicisland.R
 import com.ajit.dynamicisland.core.ActionStyle
@@ -34,6 +35,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
 import java.util.Objects
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import com.ajit.dynamicisland.sdk.IslandContract as C
 
 /** How much we trust a module, decided by its signing certificate. */
@@ -80,8 +86,20 @@ object ModuleRegistry {
     private lateinit var app: Context
     private lateinit var prefs: Prefs
     private var started = false
+    private var packageReceiverRegistered = false
+    private var pendingRescan: Runnable? = null
     private val conns = HashMap<String, Conn>()
+    private val connectionGate = ModuleConnectionGate()
 
+    // Binder calls into optional third-party modules must never create an unbounded number of threads.
+    // Two workers keep slow modules isolated while the bounded queue applies back-pressure.
+    private val moduleCalls = ThreadPoolExecutor(
+        2, 2, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(32),
+        { task -> Thread(task, "Island-ModuleCall").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
+
+    private const val MAX_DESCRIBE_RETRIES = 3
     private val _modules = MutableStateFlow<List<ModuleInfo>>(emptyList())
     val modules: StateFlow<List<ModuleInfo>> = _modules
 
@@ -109,8 +127,15 @@ object ModuleRegistry {
             if (pkg != null && (i.action == Intent.ACTION_PACKAGE_REPLACED || i.action == Intent.ACTION_PACKAGE_REMOVED ||
                     i.getBooleanExtra(Intent.EXTRA_REPLACING, false)))
                 dropConnection(pkg)
-            main.postDelayed({ rescan() }, 500)
+            scheduleRescan(500)
         }
+    }
+
+    private fun scheduleRescan(delayMs: Long) {
+        pendingRescan?.let(main::removeCallbacks)
+        val task = Runnable { pendingRescan = null; rescan() }
+        pendingRescan = task
+        main.postDelayed(task, delayMs)
     }
 
     /** Forget a module's connection (cards and tile go with it) so the next rescan binds it fresh. */
@@ -125,18 +150,27 @@ object ModuleRegistry {
         if (!started) {
             app = ctx.applicationContext
             prefs = Prefs(app)
-            started = true
             val f = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
                 addAction(Intent.ACTION_PACKAGE_REPLACED); addDataScheme("package")
             }
             ContextCompat.registerReceiver(app, packageReceiver, f, ContextCompat.RECEIVER_EXPORTED)
+            packageReceiverRegistered = true
         }
+        started = true
         rescan()
     }
 
     fun stop() {
         if (!started) return
+        // Flip the guard first so delayed callbacks and Binder results become no-ops immediately.
+        started = false
+        pendingRescan?.let(main::removeCallbacks)
+        pendingRescan = null
+        if (packageReceiverRegistered) {
+            runCatching { app.unregisterReceiver(packageReceiver) }
+            packageReceiverRegistered = false
+        }
         conns.values.toList().forEach { disconnect(it) }
         conns.clear()
         publish()
@@ -313,6 +347,10 @@ object ModuleRegistry {
         var edgeBarPayload: Bundle? = null
         var edgeBarEnabled: Boolean = false
         var edgeBarGestureConfig: Bundle? = null
+        var describeTask: Future<*>? = null
+        var describeRetry: Runnable? = null
+        // Initial attachment must not be lost if a later describe refresh arrives first.
+        var describeAttachPending: Boolean = false
         var edgeBarTileRevision: Long = -1L
         var edgeBarTilePageCount: Int = 0
         val edgeBarTilePages = HashMap<Int, List<EdgeBarTile>>()
@@ -320,24 +358,22 @@ object ModuleRegistry {
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            // A binding can finish after its package was removed/replaced or the host stopped it.
+            // Never let an obsolete ServiceConnection publish state into a newer connection.
+            if (!isCurrentConnection(this)) return
             val m = IIslandModule.Stub.asInterface(binder) ?: return
             module = m
             uid = try { app.packageManager.getPackageUid(info.pkg, 0) } catch (e: Exception) { -1 }
-            Thread {
-                val described = try { m.describe() } catch (e: Exception) { null }
-                main.post {
-                    this.described = described
-                    tools = parseTools(info.pkg, described)
-                    autoAddTools(tools)
-                    try { m.attach(host) } catch (_: Exception) {}
-                    publish()
-                }
-            }.start()
+            submitDescription(this, m, attachAfterDescribe = true, attempt = 0)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            if (!isCurrentConnection(this)) return
+            cancelDescription(this)
             module = null
             tile = null
+            tools = emptyList()
+            described = null
             edgeBarPayload = null
             edgeBarEnabled = false
             edgeBarGestureConfig = null
@@ -348,12 +384,14 @@ object ModuleRegistry {
 
         override fun onBindingDied(name: ComponentName?) {
             // Android won't reconnect a dead binding: remove it, or rescan() would think it's still connected.
-            if (conns[info.pkg] === this) dropConnection(info.pkg) else { module = null; clearCards(this) }
-            main.postDelayed({ rescan() }, 2000)
+            if (isCurrentConnection(this)) {
+                dropConnection(info.pkg)
+                scheduleRescan(2000)
+            }
         }
 
         override fun onNullBinding(name: ComponentName?) {
-            if (conns[info.pkg] === this) dropConnection(info.pkg)
+            if (isCurrentConnection(this)) dropConnection(info.pkg)
         }
     }
 
@@ -363,7 +401,10 @@ object ModuleRegistry {
         val ok = try {
             app.bindService(Intent(C.ACTION_MODULE).setComponent(info.service), c, Context.BIND_AUTO_CREATE)
         } catch (e: Exception) { false }
-        if (ok) conns[info.pkg] = c
+        if (ok) {
+            conns[info.pkg] = c
+            connectionGate.install(info.pkg, c)
+        }
     }
 
     private fun parseTile(pkg: String, b: Bundle): ModuleTile? {
@@ -394,11 +435,83 @@ object ModuleRegistry {
         val c = conns[pkg] ?: return
         sendAction(pkg, C.MODULE_ID, if (visible) C.CMD_LAUNCHER_ON else C.CMD_LAUNCHER_OFF, null)
         main.postDelayed({
-            Thread { val d = try { c.module?.describe() } catch (e: Exception) { null }; main.post { if (d != null) c.described = d; publish() } }.start()
+            if (!isCurrentConnection(c) || c.module == null) return@postDelayed
+            val module = c.module ?: return@postDelayed
+            submitDescription(c, module, attachAfterDescribe = false, attempt = 0)
         }, 600)
     }
 
+    /**
+     * Submit optional-module IPC through the bounded executor. Queue saturation is transient:
+     * retry a small, bounded number of times on the main handler, then report the failure and
+     * still attach the module so a saturated queue cannot leave an otherwise-live module inert.
+     */
+    private fun submitDescription(c: Conn, module: IIslandModule, attachAfterDescribe: Boolean, attempt: Int) {
+        if (!isCurrentConnection(c) || c.module !== module) return
+        // Coalesce refresh requests instead of cancelling an in-flight initial describe(). A
+        // refresh must never cancel the only task responsible for attaching a new module.
+        c.describeAttachPending = c.describeAttachPending || attachAfterDescribe
+        if (c.describeTask != null) return
+        if (c.describeRetry != null) return
+
+        var submitted: Future<*>? = null
+        try {
+            submitted = moduleCalls.submit {
+                val described = try { module.describe() } catch (_: Exception) { null }
+                main.post {
+                    if (c.describeTask === submitted) c.describeTask = null
+                    if (!isCurrentConnection(c) || c.module !== module) return@post
+                    val shouldAttach = c.describeAttachPending
+                    if (described != null || shouldAttach) {
+                        c.described = described
+                        c.tools = parseTools(c.info.pkg, described)
+                        autoAddTools(c.tools)
+                    }
+                    if (shouldAttach) {
+                        try { module.attach(c.host) } catch (_: Exception) {}
+                        c.describeAttachPending = false
+                    }
+                    publish()
+                }
+            }
+            c.describeTask = submitted
+        } catch (_: RejectedExecutionException) {
+            c.describeTask = null
+            if (attempt < MAX_DESCRIBE_RETRIES) {
+                val delayMs = 500L shl attempt
+                val retry = Runnable {
+                    c.describeRetry = null
+                    if (isCurrentConnection(c) && c.module === module) {
+                        submitDescription(c, module, attachAfterDescribe = false, attempt + 1)
+                    }
+                }
+                c.describeRetry = retry
+                main.postDelayed(retry, delayMs)
+            } else {
+                Log.w("ModuleRegistry", "describe() queue remained full for ${c.info.pkg} after ${attempt} retries")
+                if (c.describeAttachPending && isCurrentConnection(c) && c.module === module) {
+                    try { module.attach(c.host) } catch (_: Exception) {}
+                    c.describeAttachPending = false
+                }
+                publish()
+            }
+        }
+    }
+
+    private fun cancelDescription(c: Conn) {
+        c.describeTask?.cancel(true)
+        c.describeTask = null
+        c.describeRetry?.let(main::removeCallbacks)
+        c.describeRetry = null
+        c.describeAttachPending = false
+    }
+
+    private fun isCurrentConnection(c: Conn): Boolean =
+        conns[c.info.pkg] === c && connectionGate.isCurrent(c.info.pkg, c)
+
     private fun disconnect(c: Conn) {
+        connectionGate.invalidate(c.info.pkg, c)
+        cancelDescription(c)
         try { c.module?.detach() } catch (_: Exception) {}
         try { app.unbindService(c) } catch (_: Exception) {}
         c.module = null
@@ -418,19 +531,31 @@ object ModuleRegistry {
         override fun apiVersion() = C.API_VERSION
         override fun postCard(card: Bundle?) {
             if (card == null || Binder.getCallingUid() != c.uid) return
-            main.post { onCard(c, card) }
+            main.post { if (isCurrentConnection(c) && c.module != null) onCard(c, card) }
         }
         override fun removeCard(cardId: String?) {
             if (cardId == null || Binder.getCallingUid() != c.uid) return
-            main.post { c.cards.remove(cardId); IslandRepository.remove(activityId(c.info.pkg, cardId)) }
+            main.post {
+                if (!isCurrentConnection(c) || c.module == null) return@post
+                c.cards.remove(cardId)
+                IslandRepository.remove(activityId(c.info.pkg, cardId))
+            }
         }
         override fun postTile(tile: Bundle?) {
             if (tile == null || Binder.getCallingUid() != c.uid) return
-            main.post { c.tile = parseTile(c.info.pkg, tile); publish() }
+            main.post {
+                if (!isCurrentConnection(c) || c.module == null) return@post
+                c.tile = parseTile(c.info.pkg, tile)
+                publish()
+            }
         }
         override fun removeTile() {
             if (Binder.getCallingUid() != c.uid) return
-            main.post { c.tile = null; publish() }
+            main.post {
+                if (!isCurrentConnection(c)) return@post
+                c.tile = null
+                publish()
+            }
         }
         override fun setEdgeBar(payload: Bundle?) {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE ||
@@ -439,7 +564,7 @@ object ModuleRegistry {
             // not allowed to escape this Binder callback and disrupt the host service.
             val validated = runCatching { EdgeBarContract.validate(payload) }.getOrNull() ?: return
             main.post {
-                if (conns[c.info.pkg] === c && c.module != null) {
+                if (isCurrentConnection(c) && c.module != null) {
                     c.edgeBarPayload = validated
                     c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false)
                     c.edgeBarGestureConfig = validated.getBundle(EdgeBarContract.K_GESTURE)
@@ -450,7 +575,7 @@ object ModuleRegistry {
         override fun clearEdgeBar() {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || Binder.getCallingUid() != c.uid) return
             main.post {
-                if (conns[c.info.pkg] === c) {
+                if (isCurrentConnection(c)) {
                     c.edgeBarPayload = null
                     c.edgeBarEnabled = false
                     c.edgeBarGestureConfig = null
@@ -462,7 +587,7 @@ object ModuleRegistry {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || page == null || Binder.getCallingUid() != c.uid) return
             val validated = runCatching { EdgeBarTileContract.validate(page) }.getOrNull() ?: return
             main.post {
-                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                if (!isCurrentConnection(c) || c.module == null) return@post
                 val revision = EdgeBarTileContract.revision(validated)
                 val pageIndex = EdgeBarTileContract.pageIndex(validated)
                 val pageCount = EdgeBarTileContract.pageCount(validated)
@@ -666,7 +791,10 @@ object ModuleRegistry {
     /** Tests only: forget preview data and start from scratch. */
     @androidx.annotation.VisibleForTesting
     fun resetForTest() {
-        preview = false; started = false; conns.clear(); iconCache.clear()
+        preview = false
+        stop()
+        conns.clear()
+        iconCache.clear()
         _modules.value = emptyList(); _tools.value = emptyList(); _tiles.value = emptyList(); _edgeBarTiles.value = emptyList()
     }
 
