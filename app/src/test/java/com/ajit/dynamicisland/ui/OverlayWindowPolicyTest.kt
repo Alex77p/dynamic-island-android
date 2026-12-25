@@ -53,12 +53,22 @@ class OverlayWindowPolicyTest {
         assertTrue(nonFocusable and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
     }
 
-    @Test fun touchWindowInheritsCurrentVisibilityTouchability() {
-        val base = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-        val hidden = OverlayWindowPolicy.touchFlags(base, touchable = false)
-        val visible = OverlayWindowPolicy.touchFlags(base, touchable = true)
+    @Test fun touchWindowRemainsTouchableWhileDrawingWindowIsNotTouchable() {
+        val drawingBase = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        val touchBase = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
 
-        assertTrue(hidden and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
-        assertEquals(0, visible and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        val drawing = OverlayWindowPolicy.drawingFlags(
+            drawingBase, touchable = false, fallback = false
+        )
+        val touch = OverlayWindowPolicy.touchFlags(touchBase, touchable = true)
+
+        assertTrue(drawing and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        assertEquals(0, touch and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        assertTrue(touch and WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH != 0)
     }
 }
