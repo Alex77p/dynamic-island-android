@@ -23,11 +23,12 @@ This is separate from Service Lifecycle & Reliability (PR #28). It owns overlay 
 ## Regression coverage
 
 - `OverlayWindowPolicyTest` covers touch-window retry eligibility, fallback flag composition and touchability preservation.
-- These are policy-level JVM tests; they do not simulate WindowManager add/remove failures or a full attach/detach cycle. Android lifecycle behavior still requires device validation.
+- `OverlayAttachmentLifecycle` is now the production state owner for drawing/touch window attachment. Injected WindowManager operations allow `OverlayAttachmentLifecycleTest` to exercise partial add failures, cleanup, touch-window retry, touch-before-drawing removal and idempotent detach.
+- These JVM tests validate the production lifecycle state machine with simulated add/remove operations; they do not instantiate Android's real WindowManager or prove vendor-specific behavior. Android lifecycle behavior still requires device validation.
 
 ## Validation
 
-- Current-head CI run #51761733334 completed successfully.
+- The earlier current-head CI run #51761733334 passed before the lifecycle state-machine extraction and new tests; CI for the new head is pending.
 - CI covers build, unit tests, lint and documentation validation; it does not replace device testing.
 - Physical-device testing remains deferred to the next version.
 
