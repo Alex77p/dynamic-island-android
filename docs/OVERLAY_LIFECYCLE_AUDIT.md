@@ -1,6 +1,6 @@
 # Overlay Lifecycle & Rendering Audit
 
-Status: implementation in progress — CI pending
+Status: lifecycle hardening implemented; regression coverage added; CI previously passed before this revision
 Baseline: `main` at `873167e007b2e0a10f06af619b20f494e8b13645`
 
 This is a separate, parallel workstream from Service Lifecycle & Reliability (PR #26). It owns overlay window attachment, rendering, animation, touch-window and recovery behavior.
@@ -26,14 +26,16 @@ This is a separate, parallel workstream from Service Lifecycle & Reliability (PR
 - `IslandOverlay.attach()` previously appended the same child views every time it retried after a failed root-window `addView()`. The view hierarchy now checks parent ownership before adding children, so a failed attach can be retried without duplicate-parent exceptions.
 - The periodic ticker previously reposted itself unconditionally after running. It now exits when detached or when there are no active ticker callbacks, and iterates over a snapshot to tolerate ticker-list changes during a tick.
 - `detach()` now clears ticker work, pending handler messages, input focus, property animators and view-owned animations before removing windows; repeated detach is safe.
-- `IslandAccessibilityService.onConfigurationChanged()` now retries the idempotent overlay attach before recalculating geometry, providing a recovery opportunity after transient display/window attachment failures.
+- `IslandAccessibilityService.onConfigurationChanged()` retries attachment. `IslandOverlay.attach()` now retries a missing touch window when the drawing window survived a transient touch-window failure.
+- Touch-window fallback flags and listener state are restored before a retry, and current touchability is carried across the fallback/recovery transition. This prevents stale fallback flags or listeners from surviving a successful retry.
 
 ## Validation status
 
 - Source-level changes are committed on this branch.
-- Android CI is queued for the latest commit; build, lint and test results are not yet available.
+- Previous CI run #251 passed build, unit tests, lint and documentation validation on the pre-review implementation.
+- Added `OverlayWindowPolicyTest` coverage for touch-window retry eligibility, fallback flag composition and visibility/touchability preservation. CI must be rerun on this revision.
 - No device validation has been performed; it remains deferred to the next version.
-- Touch-window failure still intentionally falls back to the drawing window's touch handling, preserving the existing degraded-mode behavior.
+- Touch-window failure still falls back to the drawing window's touch handling; a subsequent attach/configuration callback retries the missing touch window.
 
 ## Guardrails
 
