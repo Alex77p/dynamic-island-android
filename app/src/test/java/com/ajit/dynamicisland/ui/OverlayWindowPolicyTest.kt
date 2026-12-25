@@ -29,6 +29,30 @@ class OverlayWindowPolicyTest {
         assertTrue(visible and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0)
     }
 
+    @Test fun drawingFlagsPreserveFocusableInputStateAcrossFallbackRetry() {
+        val base = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+
+        val focusable = OverlayWindowPolicy.drawingFlags(
+            base, touchable = true, fallback = false, focusable = true
+        )
+        assertEquals(0, focusable and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        assertEquals(0, focusable and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+
+        val fallback = OverlayWindowPolicy.drawingFlags(
+            base, touchable = true, fallback = true, focusable = true
+        )
+        assertEquals(0, fallback and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        assertTrue(fallback and WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH != 0)
+        assertTrue(fallback and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0)
+
+        val nonFocusable = OverlayWindowPolicy.drawingFlags(
+            base, touchable = false, fallback = false, focusable = false
+        )
+        assertTrue(nonFocusable and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+    }
+
     @Test fun touchWindowInheritsCurrentVisibilityTouchability() {
         val base = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         val hidden = OverlayWindowPolicy.touchFlags(base, touchable = false)
