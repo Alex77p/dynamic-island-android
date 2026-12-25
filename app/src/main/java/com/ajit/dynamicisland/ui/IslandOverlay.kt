@@ -313,6 +313,7 @@ class IslandOverlay(
 
     fun detach() {
         // Capture ownership before clearing state so repeated detach calls are harmless.
+        val removeDrawingWindow = attached
         if (!attached && !touchAttached) return
 
         if (input != null) endInput()
@@ -322,8 +323,6 @@ class IslandOverlay(
         handler.removeCallbacksAndMessages(null)
 
         // Cancel both property animators and view-owned animations; none may outlive this attachment.
-        attached = false
-        touchAttached = false
         root.setOnTouchListener(null)
         params.flags = drawingWindowBaseFlags
         touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = false)
