@@ -313,14 +313,27 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
                 addView(ImageView(ctx).apply {
                     setImageBitmap(a.image); scaleType = ImageView.ScaleType.CENTER_CROP
                     if (host.blurMediaArt || prefs.mediaBlurEqualizer) setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
-                    if (prefs.mediaBlurEqualizer && a.isPlaying) {
-                        val pulse = ValueAnimator.ofFloat(1f, 1.06f).apply {
-                            duration = 1150L; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
-                            addUpdateListener { scaleX = it.animatedValue as Float; scaleY = it.animatedValue as Float }
-                        }
+                    // Keep both background effects scoped to this image's attached lifetime.
+                    // Full-cover mode spins the expanded artwork as well as the compact thumbnail.
+                    val pulse = if (prefs.mediaBlurEqualizer && a.isPlaying) ValueAnimator.ofFloat(1f, 1.06f).apply {
+                        duration = 1150L; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
+                        addUpdateListener { scaleX = it.animatedValue as Float; scaleY = it.animatedValue as Float }
+                    } else null
+                    val spin = if (prefs.spinningAlbumArt && a.isPlaying) ValueAnimator.ofFloat(0f, 360f).apply {
+                        duration = 12000L; repeatCount = ValueAnimator.INFINITE
+                        interpolator = LinearInterpolator()
+                        addUpdateListener { rotation = it.animatedValue as Float }
+                    } else null
+                    if (pulse != null || spin != null) {
                         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                            override fun onViewAttachedToWindow(v: View) { pulse.start() }
-                            override fun onViewDetachedFromWindow(v: View) { pulse.cancel() }
+                            override fun onViewAttachedToWindow(v: View) {
+                                if (pulse?.isStarted == false) pulse.start()
+                                if (spin?.isStarted == false) spin.start()
+                            }
+                            override fun onViewDetachedFromWindow(v: View) {
+                                pulse?.cancel(); spin?.cancel()
+                                scaleX = 1f; scaleY = 1f; rotation = 0f
+                            }
                         })
                     }
                     contentDescription = null; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
