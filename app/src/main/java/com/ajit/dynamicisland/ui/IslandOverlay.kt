@@ -358,12 +358,11 @@ class IslandOverlay(
      */
     private fun attachTouchWindow() {
         if (!attached || touchAttached) return
-        val drawingTouchable = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0
         val drawingFocusable = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+        // The separate touch window owns input during normal operation; keep the drawing window non-touchable.
         params.flags = OverlayWindowPolicy.drawingFlags(
-            drawingWindowBaseFlags, touchable = drawingTouchable, fallback = false, focusable = drawingFocusable
+            drawingWindowBaseFlags, touchable = false, fallback = false, focusable = drawingFocusable
         )
-        // The touch window must receive input even though the drawing window deliberately does not.
         touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = true)
         val touchFailure = windowLifecycle.attachTouch(
             add = { wm.addView(touchView, touchParams) },
@@ -373,14 +372,17 @@ class IslandOverlay(
             root.setOnTouchListener(null)
             IslandDebug.overlayAttached = "yes"
         } else {
-            // Without the touch window, let the drawing window take touches itself so the island still works.
-            root.setOnTouchListener { _, ev ->
-                if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
-                false
+            if (!touchAttached) {
+                // Cleanup succeeded, so use the drawing window as a real touchable fallback.
+                root.setOnTouchListener { _, ev ->
+                    if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
+                    false
+                }
+                params.flags = OverlayWindowPolicy.drawingFlags(
+                    drawingWindowBaseFlags, touchable = true, fallback = true, focusable = drawingFocusable
+                )
             }
-            params.flags = OverlayWindowPolicy.drawingFlags(
-                drawingWindowBaseFlags, touchable = drawingTouchable, fallback = true, focusable = drawingFocusable
-            )
+            // If cleanup failed, retain touch-window ownership and avoid enabling two input windows.
             IslandDebug.overlayAttached = "yes (touch window FAILED: ${touchFailure.javaClass.simpleName}: ${touchFailure.message})"
         }
         setWindow(curW, curH)
