@@ -221,7 +221,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
     private fun mediaSection(a: IslandActivity, coverAndTitle: View): View {
         val c = a.media!!
         val hasArt = a.image != null && !host.hideContent(a)
-        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt)
+        val artBackground = hasArt && (host.blurMediaArt || prefs.fullCoverAlbumArt || prefs.ambientAlbumWave || prefs.mediaBlurEqualizer)
         val mediaFg = if (artBackground) Color.WHITE else pal.fg
         val mediaSecondary = if (artBackground) 0xFFDADADA.toInt() else pal.fg3
         val alignment = when (prefs.mediaControlAlignment) {
@@ -264,7 +264,7 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
         btn(R.drawable.ic_next, MediaCmd.NEXT, dp(44))
         val lyric = TextView(ctx).apply {
             setTextColor(mediaFg); textSize = 13f * prefs.mediaLyricsScale
-            gravity = Gravity.CENTER; maxLines = 2
+            gravity = Gravity.CENTER; maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END; includeFontPadding = false
             visibility = if (!host.hideContent(a) && prefs.showMediaLyrics && a.lyrics.isNotEmpty()) View.VISIBLE else View.GONE
         }
@@ -312,23 +312,133 @@ class ContentBinder(private val ctx: Context, private val host: Host, private va
             if (artBackground) {
                 addView(ImageView(ctx).apply {
                     setImageBitmap(a.image); scaleType = ImageView.ScaleType.CENTER_CROP
-                    if (host.blurMediaArt) setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
-                    if (prefs.mediaBlurEqualizer && a.isPlaying) {
-                        val pulse = ValueAnimator.ofFloat(1f, 1.06f).apply {
-                            duration = 1150L; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
-                            addUpdateListener { scaleX = it.animatedValue as Float; scaleY = it.animatedValue as Float }
-                        }
+                    if (host.blurMediaArt || prefs.mediaBlurEqualizer) setRenderEffect(RenderEffect.createBlurEffect(dp(22).toFloat(), dp(22).toFloat(), Shader.TileMode.CLAMP))
+                    // Keep both background effects scoped to this image's attached lifetime.
+                    // Full-cover mode spins the expanded artwork as well as the compact thumbnail.
+                    val pulse = if (prefs.mediaBlurEqualizer && a.isPlaying) ValueAnimator.ofFloat(1f, 1.06f).apply {
+                        duration = 1150L; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
+                        addUpdateListener { scaleX = it.animatedValue as Float; scaleY = it.animatedValue as Float }
+                    } else null
+                    val spin = if (prefs.spinningAlbumArt && a.isPlaying) ValueAnimator.ofFloat(0f, 360f).apply {
+                        duration = 12000L; repeatCount = ValueAnimator.INFINITE
+                        interpolator = LinearInterpolator()
+                        addUpdateListener { rotation = it.animatedValue as Float }
+                    } else null
+                    if (pulse != null || spin != null) {
                         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                            override fun onViewAttachedToWindow(v: View) { pulse.start() }
-                            override fun onViewDetachedFromWindow(v: View) { pulse.cancel() }
+                            override fun onViewAttachedToWindow(v: View) {
+                                if (pulse?.isStarted == false) pulse.start()
+                                if (spin?.isStarted == false) spin.start()
+                            }
+                            override fun onViewDetachedFromWindow(v: View) {
+                                pulse?.cancel(); spin?.cancel()
+                                scaleX = 1f; scaleY = 1f; rotation = 0f
+                            }
                         })
                     }
                     contentDescription = null; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(View(ctx).apply { setBackgroundColor(0xB8000000.toInt()) },
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                if (prefs.ambientAlbumWave) {
+                    addView(AmbientAlbumWaveView(ctx, a.accent),
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                }
+                if (prefs.mediaBlurEqualizer && a.isPlaying) {
+                    addView(MediaEqualizerOverlay(ctx, a.accent),
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                }
             }
             addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /** Animated bars over the blurred album image; lifecycle-bound to the attached media card. */
+    private inner class MediaEqualizerOverlay(context: Context, private val accent: Int) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = dp(3).toFloat()
+        }
+        private var phase = 0f
+        private val animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 900L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                phase = it.animatedValue as Float
+                invalidate()
+            }
+        }
+        init {
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { if (!animator.isStarted) animator.start() }
+                override fun onViewDetachedFromWindow(v: View) { animator.cancel() }
+            })
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            if (width <= 0 || height <= 0) return
+            val gap = dp(9).toFloat()
+            val barWidth = dp(3).toFloat()
+            val total = 5 * barWidth + 4 * gap
+            val left = (width - total) / 2f
+            val baseline = height - dp(18).toFloat()
+            paint.alpha = 190
+            for (i in 0 until 5) {
+                val amplitude = kotlin.math.abs(kotlin.math.sin(phase + i * 0.82)).toFloat()
+                val barHeight = dp(7).toFloat() + dp(22).toFloat() * amplitude
+                val x = left + i * (barWidth + gap) + barWidth / 2f
+                canvas.drawLine(x, baseline - barHeight, x, baseline, paint)
+            }
+        }
+    }
+
+    /** Lightweight album-reactive wave overlay; animation exists only while the media card is attached. */
+    private inner class AmbientAlbumWaveView(context: Context, private val accent: Int) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = dp(2).toFloat()
+        }
+        private var phase = 0f
+        private val animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 4200L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                phase = it.animatedValue as Float
+                invalidate()
+            }
+        }
+        init {
+            alpha = 0.72f
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { if (!animator.isStarted) animator.start() }
+                override fun onViewDetachedFromWindow(v: View) { animator.cancel() }
+            })
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            if (width <= 0 || height <= 0) return
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.color = accent
+            for (row in 0..2) {
+                val path = android.graphics.Path()
+                val base = h * (0.57f + row * 0.105f)
+                val amplitude = dp(5 + row * 2).toFloat()
+                path.moveTo(0f, base)
+                var x = 0f
+                while (x <= w) {
+                    val angle = (x / w * Math.PI * 2.4 + phase + row * 1.15).toFloat()
+                    val y = base + kotlin.math.sin(angle) * amplitude
+                    path.lineTo(x, y)
+                    x += dp(3).coerceAtLeast(1).toFloat()
+                }
+                paint.alpha = 150 - row * 32
+                canvas.drawPath(path, paint)
+            }
         }
     }
 
