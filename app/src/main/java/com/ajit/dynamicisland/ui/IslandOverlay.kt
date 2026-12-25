@@ -339,7 +339,11 @@ class IslandOverlay(
             removeDrawing = { wm.removeView(root) },
         )
         drawApplied = ""; touchApplied = ""
-        IslandDebug.overlayAttached = "no"
+        IslandDebug.overlayAttached = if (!attached && !touchAttached) {
+            "no"
+        } else {
+            "DETACH INCOMPLETE: drawing=$attached, touch=$touchAttached"
+        }
     }
 
     /**
