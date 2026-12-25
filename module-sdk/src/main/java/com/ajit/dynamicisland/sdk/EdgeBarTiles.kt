@@ -1,6 +1,7 @@
 package com.ajit.dynamicisland.sdk
 
 import android.os.Bundle
+import android.os.SystemClock
 
 /** Independent custom tile model; app launcher entries retain their existing 12-item contract. */
 data class EdgeBarTile(
@@ -41,7 +42,7 @@ object EdgeBarTileContract {
     private const val K_ITEMS = "tileItems"
     private val systemActions = setOf("internet", "wifi", "nfc", "volume", "battery", "display", "sound")
 
-    fun createPages(tiles: List<EdgeBarTile>, revision: Long = System.currentTimeMillis()): List<Bundle> {
+    fun createPages(tiles: List<EdgeBarTile>, revision: Long = SystemClock.elapsedRealtimeNanos()): List<Bundle> {
         require(tiles.map { it.id }.distinct().size == tiles.size) { "Duplicate tile IDs" }
         val pages = tiles.chunked(PAGE_SIZE).ifEmpty { listOf(emptyList()) }
         require(pages.size <= MAX_PAGES) { "Tile collection exceeds transport safety limits" }
