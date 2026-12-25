@@ -208,6 +208,8 @@ class IslandOverlay(
     @Volatile private var inboxCache: List<InboxEntry> = emptyList()
     @Volatile private var inboxUnread = 0
     private val dismissed = HashMap<String, Int>()
+    /** Direction of the last horizontal dismissal: -1 = left, 1 = right. */
+    private var lastDismissDirection: Int? = null
     private var foregroundPkg: String? = null
     private var statusBarHidden = false
     private var seenStatusBar = false
@@ -884,7 +886,7 @@ class IslandOverlay(
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             when (mode) {
-                Mode.IDLE -> if (dismissed.isNotEmpty()) { dismissed.clear(); haptic(); refresh() } else bounce()
+                Mode.IDLE -> if (dismissed.isNotEmpty()) { dismissed.clear(); lastDismissDirection = null; haptic(); refresh() } else bounce()
                 Mode.COMPACT -> primary?.let {
                     // "Preview first": show the full content in the island; tap again (or Open) to go to the app.
                     if (prefs.tapPreview && it.kind != Kind.TOOL) { haptic(); expand(it.id) } else open(it)
@@ -920,7 +922,7 @@ class IslandOverlay(
                 } else { // swipe up = collapse / dismiss
                     when (mode) {
                         Mode.EXPANDED -> if (input == null) collapse()
-                        Mode.COMPACT -> primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
+                        Mode.COMPACT -> primary?.let { dismissed[it.id] = it.contentHash; lastDismissDirection = null; haptic(); refresh() }
                         else -> Unit
                     }
                 }
@@ -932,7 +934,18 @@ class IslandOverlay(
                         if (pages > 1) { toolsPage = (toolsPage + (if (velocityX < 0) 1 else pages - 1)) % pages; haptic(); rescheduleCollapse(); lastKey = ""; lastSig = ""; refresh() }
                         else collapse()
                     } else if (input == null) collapse()
-                    Mode.COMPACT -> primary?.let { dismissed[it.id] = it.contentHash; haptic(); refresh() }
+                    Mode.COMPACT -> primary?.let {
+                        dismissed[it.id] = it.contentHash
+                        lastDismissDirection = velocityX.compareTo(0f).takeIf { direction -> direction != 0 }
+                        haptic()
+                        refresh()
+                    }
+                    Mode.IDLE -> if (shouldRestoreDismissedActivity(dismissed.size, lastDismissDirection, velocityX.compareTo(0f))) {
+                        dismissed.clear()
+                        lastDismissDirection = null
+                        haptic()
+                        refresh()
+                    }
                     else -> Unit
                 }
             }
