@@ -307,20 +307,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun createAutomationTile() {
-        val input = android.widget.EditText(this).apply { hint = "Routine identifier"; setSingleLine(true) }
-        MaterialAlertDialogBuilder(this).setTitle("Automation trigger")
-            .setMessage("Enter the routine identifier used by your automation integration.")
-            .setView(input)
-            .setPositiveButton("Add") { _, _ ->
-                val routine = input.text.toString().trim()
-                if (!routine.matches(Regex("[A-Za-z0-9_.:-]{1,96}"))) {
-                    Toast.makeText(this, "Invalid routine identifier.", Toast.LENGTH_LONG).show()
-                    return@setPositiveButton
-                }
-                saveCustomTile(EdgeBarTile(java.util.UUID.randomUUID().toString().replace("-", ""),
-                    EdgeBarTileContract.TYPE_AUTOMATION, "Automation · $routine".take(EdgeBarContract.MAX_LABEL_LENGTH),
-                    actionKey = routine))
-            }.setNegativeButton("Cancel", null).show()
+        val labels = arrayOf("Automation Bridge · Tool A", "Automation Bridge · Tool B")
+        val actions = arrayOf(
+            EdgeBarTileContract.AUTOMATION_BRIDGE_TOOL_A,
+            EdgeBarTileContract.AUTOMATION_BRIDGE_TOOL_B
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Choose Automation Bridge trigger")
+            .setMessage("These invoke the two tools exposed by the installed Automation Bridge module. Configure each tool's receiver in your automation app.")
+            .setItems(labels) { _, index ->
+                saveCustomTile(EdgeBarTile(
+                    java.util.UUID.randomUUID().toString().replace("-", ""),
+                    EdgeBarTileContract.TYPE_AUTOMATION,
+                    labels[index].take(EdgeBarContract.MAX_LABEL_LENGTH),
+                    actionKey = actions[index]
+                ))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun manageCustomTiles() {
