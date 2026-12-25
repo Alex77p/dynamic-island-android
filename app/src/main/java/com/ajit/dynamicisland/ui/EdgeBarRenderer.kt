@@ -477,7 +477,7 @@ class EdgeBarRenderer(context: Context, private val onAutomationTile: (String) -
                     }
                     EdgeBarTileContract.TYPE_AUTOMATION -> addCustomTileRow(tile.label, null, "⚡") {
                         if (!onAutomationTile(tile.actionKey.orEmpty())) {
-                            Toast.makeText(app, "Automation engine is not connected.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(app, "Native automation engine will be connected in the automation workstream.", Toast.LENGTH_SHORT).show()
                         } else hide()
                     }
                 }

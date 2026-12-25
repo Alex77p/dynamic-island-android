@@ -564,12 +564,6 @@ object ModuleRegistry {
         )
     }
 
-    /** Dispatch an Edge Bar automation tile through the first-party automation bridge. */
-    fun triggerEdgeBarAutomation(routineId: String): Boolean {
-        val module = conns["com.ajit.dynamicisland.module.automation"]?.module ?: return false
-        return runCatching { module.onAction("edgebar", routineId, null); true }.getOrDefault(false)
-    }
-
     private fun sendAction(pkg: String, cardId: String, actionId: String, input: String?) {
         try { conns[pkg]?.module?.onAction(cardId, actionId, input) } catch (_: Exception) {}
     }

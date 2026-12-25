@@ -32,7 +32,9 @@ class EdgeBarTileContractTest {
         val malformed = EdgeBarTileContract.createPages(
             listOf(EdgeBarTile("sys1", EdgeBarTileContract.TYPE_SYSTEM, "Wi-Fi", actionKey = "wifi"))
         ).single()
-        malformed.putString(EdgeBarTileContract.K_ACTION, "toggle_wifi_directly")
+        @Suppress("DEPRECATION")
+        val items = malformed.getParcelableArrayList<Bundle>("tileItems")!!
+        items[0].putString(EdgeBarTileContract.K_ACTION, "toggle_wifi_directly")
         assertNull(EdgeBarTileContract.validate(malformed))
     }
 
