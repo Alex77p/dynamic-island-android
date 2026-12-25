@@ -143,7 +143,6 @@ object ModuleRegistry {
         if (!started) {
             app = ctx.applicationContext
             prefs = Prefs(app)
-            started = true
             val f = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
                 addAction(Intent.ACTION_PACKAGE_REPLACED); addDataScheme("package")
