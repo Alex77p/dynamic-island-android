@@ -947,7 +947,14 @@ class IslandOverlay(
                         if (pages > 1) { toolsPage = (toolsPage + (if (velocityX < 0) 1 else pages - 1)) % pages; haptic(); rescheduleCollapse(); lastKey = ""; lastSig = ""; refresh() }
                         else collapse()
                     } else if (input == null) collapse()
-                    Mode.COMPACT -> primary?.let {
+                    Mode.COMPACT -> if (shouldRestoreDismissedActivity(dismissed.size, lastDismissDirection, velocityX.compareTo(0f))) {
+                        // Restore earlier dismissed activities even if another activity has
+                        // already become the compact primary after the previous dismissal.
+                        dismissed.clear()
+                        lastDismissDirection = null
+                        haptic()
+                        refresh()
+                    } else primary?.let {
                         dismissed[it.id] = it.contentHash
                         lastDismissDirection = velocityX.compareTo(0f).takeIf { direction -> direction != 0 }
                         haptic()
