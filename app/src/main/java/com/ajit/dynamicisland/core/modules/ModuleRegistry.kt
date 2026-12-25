@@ -359,11 +359,12 @@ object ModuleRegistry {
             module = m
             uid = try { app.packageManager.getPackageUid(info.pkg, 0) } catch (e: Exception) { -1 }
             describeTask?.cancel(true)
-            describeTask = try {
+            var submitted: Future<*>? = null
+            submitted = try {
                 moduleCalls.submit {
                     val described = try { m.describe() } catch (e: Exception) { null }
                     main.post {
-                        describeTask = null
+                        if (describeTask === submitted) describeTask = null
                         if (conns[info.pkg] !== this || module !== m) return@post
                         this.described = described
                         tools = parseTools(info.pkg, described)
@@ -375,6 +376,7 @@ object ModuleRegistry {
             } catch (_: RejectedExecutionException) {
                 null
             }
+            describeTask = submitted
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -445,12 +447,13 @@ object ModuleRegistry {
         main.postDelayed({
             if (conns[pkg] !== c || c.module == null) return@postDelayed
             c.describeTask?.cancel(true)
-            c.describeTask = try {
+            var submitted: Future<*>? = null
+            submitted = try {
                 moduleCalls.submit {
                     val module = c.module ?: return@submit
                     val d = try { module.describe() } catch (e: Exception) { null }
                     main.post {
-                        c.describeTask = null
+                        if (c.describeTask === submitted) c.describeTask = null
                         if (conns[pkg] !== c || c.module !== module) return@post
                         if (d != null) c.described = d
                         publish()
@@ -459,6 +462,7 @@ object ModuleRegistry {
             } catch (_: RejectedExecutionException) {
                 null
             }
+            c.describeTask = submitted
         }, 600)
     }
 
