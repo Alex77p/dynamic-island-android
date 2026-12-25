@@ -105,6 +105,33 @@ class OverlayAttachmentLifecycleTest {
         assertFalse(lifecycle.touchAttached)
     }
 
+    @Test fun orphanedTouchWindowMustBeRemovedBeforeDrawingCanBeReattached() {
+        val lifecycle = OverlayAttachmentLifecycle()
+        lifecycle.attachDrawing(add = {}, cleanupPartial = {})
+        lifecycle.attachTouch(add = {}, cleanupPartial = {})
+
+        // Simulate touch removal failing while drawing removal succeeds.
+        lifecycle.detach(
+            removeTouch = { throw IllegalStateException("transient touch remove failure") },
+            removeDrawing = {},
+        )
+        assertFalse(lifecycle.drawingAttached)
+        assertTrue(lifecycle.touchAttached)
+
+        var attempts = 0
+        assertFalse(lifecycle.detachOrphanedTouch {
+            attempts++
+            throw IllegalStateException("touch still attached")
+        })
+        assertTrue(lifecycle.touchAttached)
+
+        assertTrue(lifecycle.detachOrphanedTouch { attempts++ })
+        assertEquals(2, attempts)
+        assertFalse(lifecycle.touchAttached)
+        assertNull(lifecycle.attachDrawing(add = {}, cleanupPartial = {}))
+        assertTrue(lifecycle.drawingAttached)
+    }
+
     @Test fun failedDrawingRemovalRetainsOwnershipAndCanBeRetried() {
         val lifecycle = OverlayAttachmentLifecycle()
         lifecycle.attachDrawing(add = {}, cleanupPartial = {})
