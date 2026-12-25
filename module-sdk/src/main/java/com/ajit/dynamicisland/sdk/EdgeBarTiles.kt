@@ -28,6 +28,16 @@ object EdgeBarTileContract {
     const val TYPE_APP = "app"
     const val TYPE_SYSTEM = "system"
     const val TYPE_AUTOMATION = "automation"
+    const val AUTOMATION_BRIDGE_PACKAGE = "com.ajit.dynamicisland.module.automation"
+    const val AUTOMATION_BRIDGE_TOOL_A = "bridge:a"
+    const val AUTOMATION_BRIDGE_TOOL_B = "bridge:b"
+
+    /** Resolve only the two trigger IDs currently exposed by Automation Bridge. */
+    fun automationBridgeToolId(actionKey: String?): String? = when (actionKey) {
+        AUTOMATION_BRIDGE_TOOL_A -> "a"
+        AUTOMATION_BRIDGE_TOOL_B -> "b"
+        else -> null
+    }
     const val PAGE_SIZE = 24
     const val MAX_PAGES = 4096
     const val K_ID = "tileId"
@@ -78,7 +88,7 @@ object EdgeBarTileContract {
             when (type) {
                 TYPE_APP -> if (pkg == null || !pkg.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) || action != null) return null
                 TYPE_SYSTEM -> if (pkg != null || action == null || action !in systemActions) return null
-                TYPE_AUTOMATION -> if (pkg != null || action == null || !action.matches(Regex("[A-Za-z0-9_.:-]{1,96}"))) return null
+                TYPE_AUTOMATION -> if (pkg != null || automationBridgeToolId(action) == null) return null
                 else -> return null
             }
             normalized += Bundle().apply {
