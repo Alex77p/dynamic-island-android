@@ -8,6 +8,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverlayAttachmentLifecycleTest {
+    @Test fun failedDrawingPartialCleanupRetainsOwnershipForDetachRetry() {
+        val lifecycle = OverlayAttachmentLifecycle()
+
+        val failure = lifecycle.attachDrawing(
+            add = { throw IllegalStateException("partial drawing add") },
+            cleanupPartial = { throw IllegalStateException("drawing removal failed") },
+        )
+
+        assertNotNull(failure)
+        assertTrue(lifecycle.drawingAttached)
+        lifecycle.detach(removeTouch = {}, removeDrawing = {})
+        assertFalse(lifecycle.drawingAttached)
+    }
+
+    @Test fun failedTouchPartialCleanupRetainsOwnershipForDetachRetry() {
+        val lifecycle = OverlayAttachmentLifecycle()
+        lifecycle.attachDrawing(add = {}, cleanupPartial = {})
+
+        val failure = lifecycle.attachTouch(
+            add = { throw IllegalStateException("partial touch add") },
+            cleanupPartial = { throw IllegalStateException("touch removal failed") },
+        )
+
+        assertNotNull(failure)
+        assertTrue(lifecycle.touchAttached)
+        lifecycle.detach(removeTouch = {}, removeDrawing = {})
+        assertFalse(lifecycle.touchAttached)
+        assertFalse(lifecycle.drawingAttached)
+    }
+
     @Test fun drawingAttachFailureCleansPartialWindowAndAllowsRetry() {
         val lifecycle = OverlayAttachmentLifecycle()
         var cleanupCount = 0
