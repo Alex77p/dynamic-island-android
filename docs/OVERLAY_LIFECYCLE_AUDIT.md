@@ -16,19 +16,19 @@ This is separate from Service Lifecycle & Reliability (PR #28). It owns overlay 
 
 - Child views are added only when they have no parent, preventing duplicate-parent failures when attachment is retried.
 - The periodic ticker exits when detached or when no ticker callbacks remain, and iterates over a snapshot to tolerate callback-list mutation.
-- Detachment clears ticker work, pending handler messages, input focus, property animators and view-owned animations before removing owned windows.
+- Detachment clears ticker work, pending handler messages, input focus, property animators and view-owned animations before removing owned windows. Window ownership is released only after successful removal; failed removals remain tracked so a later detach can retry.
 - Configuration changes retry attachment. If the drawing window survived but touch-window attachment failed, a later attach retries only the missing touch window.
 - Touch-window fallback flags/listener state are restored before retry, while current touchability is preserved.
 
 ## Regression coverage
 
 - `OverlayWindowPolicyTest` covers touch-window retry eligibility, fallback flag composition and touchability preservation.
-- `OverlayAttachmentLifecycle` is now the production state owner for drawing/touch window attachment. Injected WindowManager operations allow `OverlayAttachmentLifecycleTest` to exercise partial add failures, cleanup, touch-window retry, touch-before-drawing removal and idempotent detach.
+- `OverlayAttachmentLifecycle` is now the production state owner for drawing/touch window attachment. Injected WindowManager operations allow `OverlayAttachmentLifecycleTest` to exercise partial add failures, cleanup, touch-window retry, touch-before-drawing removal, idempotent detach and failed-removal retry.
 - These JVM tests validate the production lifecycle state machine with simulated add/remove operations; they do not instantiate Android's real WindowManager or prove vendor-specific behavior. Android lifecycle behavior still requires device validation.
 
 ## Validation
 
-- The earlier current-head CI run #51761733334 passed before the lifecycle state-machine extraction and new tests; CI for the new head is pending.
+- The earlier current-head CI run #51763470856 passed before the failed-removal recovery change; CI for this revision is pending.
 - CI covers build, unit tests, lint and documentation validation; it does not replace device testing.
 - Physical-device testing remains deferred to the next version.
 
