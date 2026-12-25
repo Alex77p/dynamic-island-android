@@ -1,6 +1,6 @@
 # Overlay Lifecycle & Rendering Audit
 
-Status: final source audit complete; focused regression tests expanded; latest code-head CI run #281 passed; screenshot baseline differences remain a non-blocking review item
+Status: final source audit complete; focused regression tests expanded; latest code-head CI run #285 passed; screenshot differences visually inspected and explained as stale reference baselines
 Baseline: `main` at `873167e007b2e0a10f06af619b20f494e8b13645`
 Work branch: `maturing/overlay-lifecycle-rendering` (PR #27)
 
@@ -31,9 +31,9 @@ This is separate from Service Lifecycle & Reliability (PR #28). It owns overlay 
 
 ## Validation
 
-- Latest code-head Android CI run #51799175964 (run #281): **workflow success**. Build, unit tests, lint, documentation validation and screenshot verification steps completed successfully.
-- Screenshot verification emitted its configured non-blocking difference warning. No screenshot baselines were re-recorded; any visual baseline changes still require inspection of the actual/reference images.
-- Screenshot baseline review remains open; it must be resolved from inspected actual/reference images rather than by suppressing the checks or blindly replacing references.
+- Latest code-head Android CI run #51800227615 (run #285): **workflow success**. Build, unit tests, lint, documentation validation and screenshot verification steps completed successfully.
+- The screenshot-diff artifact was inspected for all three reported captures (`app-03-settings`, `app-09-settings-dark`, `app-11-settings-switch`). The reference images omit the existing **Hardware keys** Settings row, while the current screenshots include it. This shifts subsequent Settings content and accounts for the highlighted differences; the mismatch is baseline drift, not a visual change introduced by this overlay workstream.
+- Screenshot verification's configured difference warning is non-blocking. References were not re-recorded because the discrepancy is unrelated to overlay behavior; baseline refresh should be handled separately against the current main UI.
 - Production signing and signed-APK steps were skipped in this pull-request run.
 - CI does not replace device testing.
 - Physical-device testing remains deferred to the next version.
@@ -43,4 +43,4 @@ This is separate from Service Lifecycle & Reliability (PR #28). It owns overlay 
 - Service startup/reconnection ownership belongs to PR #28.
 - Do not redesign the overlay or change visual/gesture behavior without a demonstrated defect.
 - Do not claim rendering/performance gains without measurements.
-- Keep this PR separate and unmerged until explicitly authorized.
+- Keep this PR separate; merge only after explicit authorization.
