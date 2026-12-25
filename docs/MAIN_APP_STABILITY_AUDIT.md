@@ -30,7 +30,9 @@ This workstream targets host service and shared runtime reliability. Overlay win
 
 ## Validation
 
-- Previous current-main CI run #51763524119 passed before the queue-saturation recovery change; CI for this revision is pending.
-- CI covers build, unit tests, lint and documentation validation; it does not replace device testing.
+- Current-head Android CI run #51793375710: **workflow success**. Documentation validation and build/unit tests/lint passed.
+- Screenshot comparison completed and emitted the configured non-blocking difference warning; this does not fail the workflow and is not evidence of a lifecycle regression.
+- Production signing and signed-APK steps were skipped in this pull-request run.
+- CI does not replace device testing.
 - Physical-device testing remains deferred to the next version.
 - No merge or production release is authorized by this audit.
