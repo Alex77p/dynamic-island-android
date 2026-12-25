@@ -21,12 +21,14 @@ This workstream targets host service and shared runtime reliability. Overlay win
 - Rejected submissions are retried on the main handler with bounded backoff; retry callbacks are cancelled when the connection disconnects or is replaced.
 - After the retry budget is exhausted, the registry logs the affected package. Initial connection still proceeds to `attach()` and publishes the available module state; description-derived tools may remain unavailable until a later refresh/reconnect.
 
-## Remaining audit work
+## Deferred validation and future optimization (outside this source-audit phase)
 
-1. Add Android/Robolectric integration coverage for real ServiceConnection and Binder callback ordering where the test environment permits. The new gate tests exercise the production identity guard but do not instantiate Android services or Binder transport.
-2. Verify service startup, reconnect and process recreation behavior on-device.
-3. Review main-thread and memory behavior (bitmap handling, package scans, handler work and view rebuilding) before proposing further optimization.
-4. Measure any claimed performance, memory or battery improvements; current changes are lifecycle/resource-safety hardening, not measured performance gains.
+1. Android/Robolectric integration coverage for real ServiceConnection and Binder callback ordering remains a follow-on because the current JVM gate tests do not instantiate Android services or Binder transport.
+2. Physical validation of service startup, reconnect and process recreation remains in the next-version device-testing workstream.
+3. A separate performance pass may examine main-thread and memory behavior (bitmap handling, package scans, handler work and view rebuilding) before proposing targeted optimization.
+4. Any performance, memory or battery improvement must be measured; the present changes are lifecycle/resource-safety hardening, not measured performance gains.
+
+These are explicitly deferred runtime/measurement tasks, not unreviewed source changes or blockers to completing this source-audit phase.
 
 ## Cross-workstream review (2026-12-25)
 
@@ -37,7 +39,7 @@ This workstream targets host service and shared runtime reliability. Overlay win
 
 ## Validation
 
-- Current-head Android CI run #51794105959: **workflow success**. Documentation validation and build/unit tests/lint passed.
+- Current-head Android CI run #51798047292 (run #277): **workflow success**. Build, unit tests, lint and documentation validation passed; screenshot verification completed with its configured non-blocking difference warning.
 - Screenshot comparison completed and emitted the configured non-blocking difference warning; this does not fail the workflow and is not evidence of a lifecycle regression.
 - Production signing and signed-APK steps were skipped in this pull-request run.
 - CI does not replace device testing.
