@@ -301,6 +301,9 @@ class IslandOverlay(
             prefs.sp.registerOnSharedPreferenceChangeListener(preferenceListener)
             IslandDebug.overlayAttached = "yes"
         } catch (e: Exception) {
+            // WindowManager should be atomic, but clean up defensively if a vendor partially attached the view.
+            if (root.parent != null) try { wm.removeView(root) } catch (_: Exception) {}
+            attached = false
             IslandDebug.overlayAttached = "FAILED: ${e.javaClass.simpleName}: ${e.message}"
             return
         }
@@ -358,6 +361,9 @@ class IslandOverlay(
             root.setOnTouchListener(null)
             IslandDebug.overlayAttached = "yes"
         } catch (e: Exception) {
+            // Clean up a partially-added touch view before falling back to the drawing window.
+            if (touchView.parent != null) try { wm.removeView(touchView) } catch (_: Exception) {}
+            touchAttached = false
             // Without the touch window, let the drawing window take touches itself so the island still works.
             root.setOnTouchListener { _, ev ->
                 if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE && mode == Mode.EXPANDED && input == null) collapse()
