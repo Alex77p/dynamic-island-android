@@ -77,7 +77,7 @@ object EdgeBarTileContract {
             val action = item.getString(K_ACTION)
             when (type) {
                 TYPE_APP -> if (pkg == null || !pkg.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) || action != null) return null
-                TYPE_SYSTEM -> if (pkg != null || action !in systemActions) return null
+                TYPE_SYSTEM -> if (pkg != null || action == null || action !in systemActions) return null
                 TYPE_AUTOMATION -> if (pkg != null || action == null || !action.matches(Regex("[A-Za-z0-9_.:-]{1,96}"))) return null
                 else -> return null
             }
