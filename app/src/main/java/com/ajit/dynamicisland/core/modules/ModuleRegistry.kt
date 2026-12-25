@@ -381,7 +381,7 @@ object ModuleRegistry {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            if (conns[info.pkg] !== this) return
+            if (!isCurrentConnection(this)) return
             describeTask?.cancel(true)
             describeTask = null
             module = null
@@ -405,7 +405,7 @@ object ModuleRegistry {
         }
 
         override fun onNullBinding(name: ComponentName?) {
-            if (conns[info.pkg] === this) dropConnection(info.pkg)
+            if (isCurrentConnection(this)) dropConnection(info.pkg)
         }
     }
 
@@ -509,7 +509,7 @@ object ModuleRegistry {
         override fun postTile(tile: Bundle?) {
             if (tile == null || Binder.getCallingUid() != c.uid) return
             main.post {
-                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                if (!isCurrentConnection(c) || c.module == null) return@post
                 c.tile = parseTile(c.info.pkg, tile)
                 publish()
             }
@@ -529,7 +529,7 @@ object ModuleRegistry {
             // not allowed to escape this Binder callback and disrupt the host service.
             val validated = runCatching { EdgeBarContract.validate(payload) }.getOrNull() ?: return
             main.post {
-                if (conns[c.info.pkg] === c && c.module != null) {
+                if (isCurrentConnection(c) && c.module != null) {
                     c.edgeBarPayload = validated
                     c.edgeBarEnabled = validated.getBoolean(EdgeBarContract.K_ENABLED, false)
                     c.edgeBarGestureConfig = validated.getBundle(EdgeBarContract.K_GESTURE)
@@ -552,7 +552,7 @@ object ModuleRegistry {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || page == null || Binder.getCallingUid() != c.uid) return
             val validated = runCatching { EdgeBarTileContract.validate(page) }.getOrNull() ?: return
             main.post {
-                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                if (!isCurrentConnection(c) || c.module == null) return@post
                 val revision = EdgeBarTileContract.revision(validated)
                 val pageIndex = EdgeBarTileContract.pageIndex(validated)
                 val pageCount = EdgeBarTileContract.pageCount(validated)
