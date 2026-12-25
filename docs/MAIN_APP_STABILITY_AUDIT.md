@@ -1,6 +1,6 @@
 # Main App Stability & Optimization Audit
 
-Status: lifecycle hardening implemented; final review correction added for description-task coalescing; CI for the final-review correction pending
+Status: lifecycle hardening implemented; final review correction included; latest code-head CI run #286 passed
 Baseline: `main` at `873167e007b2e0a10f06af619b20f494e8b13645`
 Work branch: `maturing/service-lifecycle-reliability-current-main` (PR #28)
 
@@ -14,6 +14,7 @@ This workstream targets host service and shared runtime reliability. Overlay win
 - Added `MediaTrackerLifecycleGateTest` coverage for duplicate start, idempotent stop, stale-generation rejection and restart behavior.
 - Added `ModuleConnectionGate` to make package-to-connection ownership explicit. `ModuleRegistry` now uses the same identity gate before accepting service callbacks, Binder-host callbacks and asynchronous `describe()` completions; disconnect invalidates only the exact connection being torn down.
 - Added `ModuleConnectionGateTest` coverage for replacement, late description completion, stop/restart invalidation, stale disconnects and registry-wide clearing.
+- A final-review race was fixed: launcher-visibility description refreshes now coalesce per connection and cannot cancel an in-flight initial description task before `module.attach()` runs. The initial-attach requirement survives bounded retries and is cleared on connection cancellation.
 
 ## Queue saturation policy
 
@@ -34,13 +35,14 @@ These are explicitly deferred runtime/measurement tasks, not unreviewed source c
 
 - Service ownership remains isolated in this PR: `MediaTracker`, `SystemEventMonitor` and `ModuleRegistry` own their respective listeners, callbacks and module connections.
 - Overlay window ownership remains isolated in PR #27; this review found no intentional cross-PR ownership transfer or shared mutable lifecycle controller.
-- Review of PR #27 found additional overlay-only correctness gaps and added targeted fixes/tests there: orphaned touch-window cleanup after partial detach; independent touch-window input routing and a genuinely touchable drawing-window fallback; preservation of focusability while retrying; and retained ownership when cleanup after a partial add also fails. These do not change the service lifecycle implementation in this PR.
+- Review of PR #27 found and fixed overlay-only correctness gaps: orphaned touch-window cleanup after partial detach; independent touch-window input routing and a genuinely touchable drawing-window fallback; preservation of focusability while retrying; and retained ownership when cleanup after a partial add also fails. These do not change the service lifecycle implementation in this PR.
 - Android service/Binder integration and physical process-recreation testing remain deferred; the identity-gate tests do not replace those runtime checks.
 
 ## Validation
 
-- Previous code-head Android CI run #51799269848 (run #283): **workflow success** for build, unit tests, lint, documentation validation and screenshot verification. Final review subsequently identified and corrected a race where a launcher-visibility description refresh could cancel the initial module-attach description task. The correction is commit `3e909c473b388fedcbed09599b63537ce1013e50`; CI for this updated head is pending.
-- Screenshot comparison completed and emitted the configured non-blocking difference warning; this does not fail the workflow and is not evidence of a lifecycle regression.
+- Latest code-head Android CI run #51800230212 (run #286): **workflow success**. Build, unit tests, lint, documentation validation and screenshot verification steps completed successfully, including the final-review description-task coalescing correction.
+- The screenshot-diff artifact was inspected for all three reported captures (`app-03-settings`, `app-09-settings-dark`, `app-11-settings-switch`). The reference images omit the existing **Hardware keys** Settings row, while the current screenshots include it. This shifts subsequent Settings content and accounts for the highlighted differences; the mismatch is baseline drift, not a visual change introduced by this service-lifecycle workstream.
+- Screenshot verification's configured difference warning is non-blocking. References were not re-recorded because the discrepancy is unrelated to service lifecycle behavior; baseline refresh should be handled separately against the current main UI.
 - Production signing and signed-APK steps were skipped in this pull-request run.
 - CI does not replace device testing.
 - Physical-device testing remains deferred to the next version.
