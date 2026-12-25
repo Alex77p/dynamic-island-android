@@ -83,6 +83,47 @@ class OverlayAttachmentLifecycleTest {
         assertFalse(lifecycle.drawingAttached)
     }
 
+    @Test fun failedTouchRemovalRetainsOwnershipAndCanBeRetried() {
+        val lifecycle = OverlayAttachmentLifecycle()
+        lifecycle.attachDrawing(add = {}, cleanupPartial = {})
+        lifecycle.attachTouch(add = {}, cleanupPartial = {})
+        var attempts = 0
+
+        lifecycle.detach(
+            removeTouch = {
+                attempts++
+                if (attempts == 1) throw IllegalStateException("transient removeView failure")
+            },
+            removeDrawing = {},
+        )
+
+        assertTrue(lifecycle.touchAttached)
+        assertFalse(lifecycle.drawingAttached)
+
+        lifecycle.detach(removeTouch = { attempts++ }, removeDrawing = {})
+        assertEquals(2, attempts)
+        assertFalse(lifecycle.touchAttached)
+    }
+
+    @Test fun failedDrawingRemovalRetainsOwnershipAndCanBeRetried() {
+        val lifecycle = OverlayAttachmentLifecycle()
+        lifecycle.attachDrawing(add = {}, cleanupPartial = {})
+        var attempts = 0
+
+        lifecycle.detach(
+            removeTouch = {},
+            removeDrawing = {
+                attempts++
+                if (attempts == 1) throw IllegalStateException("transient removeView failure")
+            },
+        )
+
+        assertTrue(lifecycle.drawingAttached)
+        lifecycle.detach(removeTouch = {}, removeDrawing = { attempts++ })
+        assertEquals(2, attempts)
+        assertFalse(lifecycle.drawingAttached)
+    }
+
     @Test fun touchWindowCannotAttachBeforeDrawingWindow() {
         val lifecycle = OverlayAttachmentLifecycle()
 
