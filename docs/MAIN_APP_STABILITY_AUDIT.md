@@ -1,6 +1,6 @@
 # Main App Stability & Optimization Audit
 
-Status: lifecycle hardening implemented; focused regression tests added; current-main CI passed
+Status: lifecycle hardening implemented; final review correction added for description-task coalescing; CI for the final-review correction pending
 Baseline: `main` at `873167e007b2e0a10f06af619b20f494e8b13645`
 Work branch: `maturing/service-lifecycle-reliability-current-main` (PR #28)
 
@@ -39,7 +39,7 @@ These are explicitly deferred runtime/measurement tasks, not unreviewed source c
 
 ## Validation
 
-- Current-head Android CI run #51798047292 (run #277): **workflow success**. Build, unit tests, lint and documentation validation passed; screenshot verification completed with its configured non-blocking difference warning.
+- Previous code-head Android CI run #51799269848 (run #283): **workflow success** for build, unit tests, lint, documentation validation and screenshot verification. Final review subsequently identified and corrected a race where a launcher-visibility description refresh could cancel the initial module-attach description task. The correction is commit `3e909c473b388fedcbed09599b63537ce1013e50`; CI for this updated head is pending.
 - Screenshot comparison completed and emitted the configured non-blocking difference warning; this does not fail the workflow and is not evidence of a lifecycle regression.
 - Production signing and signed-APK steps were skipped in this pull-request run.
 - CI does not replace device testing.
