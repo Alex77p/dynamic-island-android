@@ -32,7 +32,7 @@ This workstream targets host service and shared runtime reliability. Overlay win
 
 - Service ownership remains isolated in this PR: `MediaTracker`, `SystemEventMonitor` and `ModuleRegistry` own their respective listeners, callbacks and module connections.
 - Overlay window ownership remains isolated in PR #27; this review found no intentional cross-PR ownership transfer or shared mutable lifecycle controller.
-- Review of PR #27 found two overlay-only edge cases and added targeted fixes/tests there: orphaned touch-window cleanup after partial detach, and preservation of focusability while retrying touch-window attachment. These do not change the service lifecycle implementation in this PR.
+- Review of PR #27 found additional overlay-only correctness gaps and added targeted fixes/tests there: orphaned touch-window cleanup after partial detach; independent touch-window input routing and a genuinely touchable drawing-window fallback; preservation of focusability while retrying; and retained ownership when cleanup after a partial add also fails. These do not change the service lifecycle implementation in this PR.
 - Android service/Binder integration and physical process-recreation testing remain deferred; the identity-gate tests do not replace those runtime checks.
 
 ## Validation
