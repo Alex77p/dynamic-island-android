@@ -34,6 +34,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
 import java.util.Objects
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import com.ajit.dynamicisland.sdk.IslandContract as C
 
 /** How much we trust a module, decided by its signing certificate. */
@@ -80,7 +85,17 @@ object ModuleRegistry {
     private lateinit var app: Context
     private lateinit var prefs: Prefs
     private var started = false
+    private var packageReceiverRegistered = false
+    private var pendingRescan: Runnable? = null
     private val conns = HashMap<String, Conn>()
+
+    // Binder calls into optional third-party modules must never create an unbounded number of threads.
+    // Two workers keep slow modules isolated while the bounded queue applies back-pressure.
+    private val moduleCalls = ThreadPoolExecutor(
+        2, 2, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(32),
+        { task -> Thread(task, "Island-ModuleCall").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
 
     private val _modules = MutableStateFlow<List<ModuleInfo>>(emptyList())
     val modules: StateFlow<List<ModuleInfo>> = _modules
@@ -109,8 +124,15 @@ object ModuleRegistry {
             if (pkg != null && (i.action == Intent.ACTION_PACKAGE_REPLACED || i.action == Intent.ACTION_PACKAGE_REMOVED ||
                     i.getBooleanExtra(Intent.EXTRA_REPLACING, false)))
                 dropConnection(pkg)
-            main.postDelayed({ rescan() }, 500)
+            scheduleRescan(500)
         }
+    }
+
+    private fun scheduleRescan(delayMs: Long) {
+        pendingRescan?.let(main::removeCallbacks)
+        val task = Runnable { pendingRescan = null; rescan() }
+        pendingRescan = task
+        main.postDelayed(task, delayMs)
     }
 
     /** Forget a module's connection (cards and tile go with it) so the next rescan binds it fresh. */
@@ -125,18 +147,27 @@ object ModuleRegistry {
         if (!started) {
             app = ctx.applicationContext
             prefs = Prefs(app)
-            started = true
             val f = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
                 addAction(Intent.ACTION_PACKAGE_REPLACED); addDataScheme("package")
             }
             ContextCompat.registerReceiver(app, packageReceiver, f, ContextCompat.RECEIVER_EXPORTED)
+            packageReceiverRegistered = true
         }
+        started = true
         rescan()
     }
 
     fun stop() {
         if (!started) return
+        // Flip the guard first so delayed callbacks and Binder results become no-ops immediately.
+        started = false
+        pendingRescan?.let(main::removeCallbacks)
+        pendingRescan = null
+        if (packageReceiverRegistered) {
+            runCatching { app.unregisterReceiver(packageReceiver) }
+            packageReceiverRegistered = false
+        }
         conns.values.toList().forEach { disconnect(it) }
         conns.clear()
         publish()
@@ -313,6 +344,7 @@ object ModuleRegistry {
         var edgeBarPayload: Bundle? = null
         var edgeBarEnabled: Boolean = false
         var edgeBarGestureConfig: Bundle? = null
+        var describeTask: Future<*>? = null
         var edgeBarTileRevision: Long = -1L
         var edgeBarTilePageCount: Int = 0
         val edgeBarTilePages = HashMap<Int, List<EdgeBarTile>>()
@@ -320,24 +352,39 @@ object ModuleRegistry {
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            // A binding can finish after its package was removed/replaced or the host stopped it.
+            // Never let an obsolete ServiceConnection publish state into a newer connection.
+            if (conns[info.pkg] !== this) return
             val m = IIslandModule.Stub.asInterface(binder) ?: return
             module = m
             uid = try { app.packageManager.getPackageUid(info.pkg, 0) } catch (e: Exception) { -1 }
-            Thread {
-                val described = try { m.describe() } catch (e: Exception) { null }
-                main.post {
-                    this.described = described
-                    tools = parseTools(info.pkg, described)
-                    autoAddTools(tools)
-                    try { m.attach(host) } catch (_: Exception) {}
-                    publish()
+            describeTask?.cancel(true)
+            describeTask = try {
+                moduleCalls.submit {
+                    val described = try { m.describe() } catch (e: Exception) { null }
+                    main.post {
+                        describeTask = null
+                        if (conns[info.pkg] !== this || module !== m) return@post
+                        this.described = described
+                        tools = parseTools(info.pkg, described)
+                        autoAddTools(tools)
+                        try { m.attach(host) } catch (_: Exception) {}
+                        publish()
+                    }
                 }
-            }.start()
+            } catch (_: RejectedExecutionException) {
+                null
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            if (conns[info.pkg] !== this) return
+            describeTask?.cancel(true)
+            describeTask = null
             module = null
             tile = null
+            tools = emptyList()
+            described = null
             edgeBarPayload = null
             edgeBarEnabled = false
             edgeBarGestureConfig = null
@@ -348,8 +395,10 @@ object ModuleRegistry {
 
         override fun onBindingDied(name: ComponentName?) {
             // Android won't reconnect a dead binding: remove it, or rescan() would think it's still connected.
-            if (conns[info.pkg] === this) dropConnection(info.pkg) else { module = null; clearCards(this) }
-            main.postDelayed({ rescan() }, 2000)
+            if (conns[info.pkg] === this) {
+                dropConnection(info.pkg)
+                scheduleRescan(2000)
+            }
         }
 
         override fun onNullBinding(name: ComponentName?) {
@@ -394,11 +443,28 @@ object ModuleRegistry {
         val c = conns[pkg] ?: return
         sendAction(pkg, C.MODULE_ID, if (visible) C.CMD_LAUNCHER_ON else C.CMD_LAUNCHER_OFF, null)
         main.postDelayed({
-            Thread { val d = try { c.module?.describe() } catch (e: Exception) { null }; main.post { if (d != null) c.described = d; publish() } }.start()
+            if (conns[pkg] !== c || c.module == null) return@postDelayed
+            c.describeTask?.cancel(true)
+            c.describeTask = try {
+                moduleCalls.submit {
+                    val module = c.module ?: return@submit
+                    val d = try { module.describe() } catch (e: Exception) { null }
+                    main.post {
+                        c.describeTask = null
+                        if (conns[pkg] !== c || c.module !== module) return@post
+                        if (d != null) c.described = d
+                        publish()
+                    }
+                }
+            } catch (_: RejectedExecutionException) {
+                null
+            }
         }, 600)
     }
 
     private fun disconnect(c: Conn) {
+        c.describeTask?.cancel(true)
+        c.describeTask = null
         try { c.module?.detach() } catch (_: Exception) {}
         try { app.unbindService(c) } catch (_: Exception) {}
         c.module = null
@@ -418,19 +484,31 @@ object ModuleRegistry {
         override fun apiVersion() = C.API_VERSION
         override fun postCard(card: Bundle?) {
             if (card == null || Binder.getCallingUid() != c.uid) return
-            main.post { onCard(c, card) }
+            main.post { if (conns[c.info.pkg] === c && c.module != null) onCard(c, card) }
         }
         override fun removeCard(cardId: String?) {
             if (cardId == null || Binder.getCallingUid() != c.uid) return
-            main.post { c.cards.remove(cardId); IslandRepository.remove(activityId(c.info.pkg, cardId)) }
+            main.post {
+                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                c.cards.remove(cardId)
+                IslandRepository.remove(activityId(c.info.pkg, cardId))
+            }
         }
         override fun postTile(tile: Bundle?) {
             if (tile == null || Binder.getCallingUid() != c.uid) return
-            main.post { c.tile = parseTile(c.info.pkg, tile); publish() }
+            main.post {
+                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                c.tile = parseTile(c.info.pkg, tile)
+                publish()
+            }
         }
         override fun removeTile() {
             if (Binder.getCallingUid() != c.uid) return
-            main.post { c.tile = null; publish() }
+            main.post {
+                if (conns[c.info.pkg] !== c) return@post
+                c.tile = null
+                publish()
+            }
         }
         override fun setEdgeBar(payload: Bundle?) {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE ||
@@ -666,7 +744,10 @@ object ModuleRegistry {
     /** Tests only: forget preview data and start from scratch. */
     @androidx.annotation.VisibleForTesting
     fun resetForTest() {
-        preview = false; started = false; conns.clear(); iconCache.clear()
+        preview = false
+        stop()
+        conns.clear()
+        iconCache.clear()
         _modules.value = emptyList(); _tools.value = emptyList(); _tiles.value = emptyList(); _edgeBarTiles.value = emptyList()
     }
 
