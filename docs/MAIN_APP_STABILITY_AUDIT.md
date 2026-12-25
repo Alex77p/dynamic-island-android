@@ -22,9 +22,9 @@ Reviewed the host service, overlay lifecycle, module registry, media-session tra
 ### Areas requiring continued audit
 
 1. **Module connection concurrency:** \`ModuleRegistry.Conn\` still uses unmanaged worker threads for module description calls. Results are checked against the current connection, but worker execution should have bounded ownership and cancellation.
-2. **Service startup/teardown:** verify reconnection and repeated lifecycle callbacks cannot leave duplicate collectors, monitors, or windows.
-3. **Overlay rendering:** preserve existing signature-based refresh suppression, ticker cancellation, animator cleanup, and two-window touch forwarding while checking attachment failure/recovery paths.
-4. **Main-thread and memory behavior:** inspect bitmap handling, repeated package scans, handler work, and expensive view rebuilding before proposing optimizations.
+3. **Service startup/teardown:** verify reconnection and repeated lifecycle callbacks cannot leave duplicate collectors, monitors, or windows.
+4. **Overlay rendering:** preserve existing signature-based refresh suppression, ticker cancellation, animator cleanup, and two-window touch forwarding while checking attachment failure/recovery paths.
+5. **Main-thread and memory behavior:** inspect bitmap handling, repeated package scans, handler work, and expensive view rebuilding before proposing optimizations.
 
 ## Verification policy
 
