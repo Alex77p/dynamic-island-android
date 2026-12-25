@@ -10,10 +10,16 @@ This workstream targets host service and shared runtime reliability. Overlay win
 
 - `SystemEventMonitor` now guards duplicate start/stop calls and uses a single cancellable delayed network-loss check, removed on network recovery and shutdown.
 - `MediaTracker` serializes controller-map and listener operations on the main looper. A lifecycle generation invalidates callbacks from earlier starts, including queued session-destruction and lyrics callbacks.
-- `ModuleRegistry` now uses a bounded two-worker executor with a bounded queue for module description calls, cancels per-connection description tasks, rejects stale connection/Binder callbacks, and cancels delayed package rescans during stop.
+- `ModuleRegistry` now uses a bounded two-worker executor with a bounded queue for module description calls, cancels per-connection description tasks, rejects stale connection/Binder callbacks, and cancels delayed package rescans during stop. Queue saturation triggers three delayed retries (500 ms, 1 s and 2 s); if the queue remains full, the failure is logged and the live module is still attached so it is not left inert.
 - Added `MediaTrackerLifecycleGateTest` coverage for duplicate start, idempotent stop, stale-generation rejection and restart behavior.
 - Added `ModuleConnectionGate` to make package-to-connection ownership explicit. `ModuleRegistry` now uses the same identity gate before accepting service callbacks, Binder-host callbacks and asynchronous `describe()` completions; disconnect invalidates only the exact connection being torn down.
 - Added `ModuleConnectionGateTest` coverage for replacement, late description completion, stop/restart invalidation, stale disconnects and registry-wide clearing.
+
+## Queue saturation policy
+
+- Initial module description and launcher-visibility refreshes share the bounded executor.
+- Rejected submissions are retried on the main handler with bounded backoff; retry callbacks are cancelled when the connection disconnects or is replaced.
+- After the retry budget is exhausted, the registry logs the affected package. Initial connection still proceeds to `attach()` and publishes the available module state; description-derived tools may remain unavailable until a later refresh/reconnect.
 
 ## Remaining audit work
 
@@ -24,7 +30,7 @@ This workstream targets host service and shared runtime reliability. Overlay win
 
 ## Validation
 
-- The earlier current-main CI run #51761955637 passed before the latest gate implementation and tests; CI for the new head is pending.
+- Previous current-main CI run #51763524119 passed before the queue-saturation recovery change; CI for this revision is pending.
 - CI covers build, unit tests, lint and documentation validation; it does not replace device testing.
 - Physical-device testing remains deferred to the next version.
 - No merge or production release is authorized by this audit.
