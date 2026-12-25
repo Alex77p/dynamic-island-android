@@ -20,13 +20,16 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.ajit.dynamicisland.sdk.EdgeBarContract
 import com.ajit.dynamicisland.sdk.EdgeBarEntry
+import com.ajit.dynamicisland.sdk.EdgeBarTile
+import com.ajit.dynamicisland.sdk.EdgeBarTileContract
+import android.widget.Toast
 import kotlin.math.roundToInt
 
 /**
  * Host-owned Edge Bar surface. Modules contribute only bounded package entries; the trusted
  * AccessibilityService owns the accessibility-overlay window and its lifecycle.
  */
-class EdgeBarRenderer(context: Context) {
+class EdgeBarRenderer(context: Context, private val onAutomationTile: (String) -> Boolean = { false }) {
     // Keep the service context for WindowManager: an application context does not carry the
     // AccessibilityService window token needed for TYPE_ACCESSIBILITY_OVERLAY.
     private val serviceContext = context
@@ -93,6 +96,7 @@ class EdgeBarRenderer(context: Context) {
     private var panelWidth = dp(288)
     private var motion: SpringAnimation? = null
     private var entries: List<EdgeBarEntry> = emptyList()
+    private var customTiles: List<EdgeBarTile> = emptyList()
 
     init {
         panel.addView(TextView(app).apply {
@@ -179,13 +183,20 @@ class EdgeBarRenderer(context: Context) {
         rebuildRows()
         if (entries.isEmpty()) hide()
     }
+    fun submitTiles(value: List<EdgeBarTile>) {
+        if (customTiles == value) return
+        customTiles = value
+        rebuildRows()
+        if (entries.isEmpty() && customTiles.isEmpty()) hide()
+    }
+
 
     /** Toggle visibility in response to the host-owned handle. */
     fun toggle() { if (shown) hide() else show() }
 
     /** Called by the gesture controller in milestone 4.3. */
     fun show() {
-        if (!attached || shown || entries.isEmpty()) return
+        if (!attached || shown || (entries.isEmpty() && customTiles.isEmpty())) return
         shown = true
         root.animate().cancel()
         root.visibility = View.VISIBLE
@@ -349,6 +360,55 @@ class EdgeBarRenderer(context: Context) {
         const val TAG = "EdgeBarRenderer"
     }
 
+    private fun addCustomTileRow(label: String, icon: android.graphics.drawable.Drawable?, glyph: String? = null, action: () -> Unit) {
+        val row = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(7), dp(8), dp(7))
+            background = GradientDrawable().apply { setColor(0x12FFFFFF); cornerRadius = dp(17).toFloat() }
+            minimumHeight = dp(62)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        if (icon != null) {
+            row.addView(ImageView(app).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER },
+                LinearLayout.LayoutParams(dp(42), dp(42)))
+        } else {
+            row.addView(TextView(app).apply {
+                text = glyph ?: "•"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        }
+        row.addView(TextView(app).apply {
+            text = label; textSize = 15f; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(13), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        rows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)).apply {
+            topMargin = dp(5); bottomMargin = dp(5)
+        })
+    }
+
+    private fun openSystemPanel(key: String) {
+        val action = when (key) {
+            "internet" -> android.provider.Settings.ACTION_WIRELESS_SETTINGS
+            "wifi" -> android.provider.Settings.ACTION_WIFI_SETTINGS
+            "nfc" -> android.provider.Settings.ACTION_NFC_SETTINGS
+            "volume", "sound" -> android.provider.Settings.ACTION_SOUND_SETTINGS
+            "battery" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "display" -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
+            else -> null
+        } ?: return
+        try {
+            app.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            hide()
+        } catch (error: Exception) {
+            Log.w(TAG, "System settings destination unavailable: $key", error)
+            Toast.makeText(app, "This settings page is unavailable on this device.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun rebuildRows() {
         rows.removeAllViews()
         entries.forEach { entry ->
@@ -395,6 +455,33 @@ class EdgeBarRenderer(context: Context) {
             ).apply {
                 topMargin = dp(5); bottomMargin = dp(5)
             })
+        }
+        if (customTiles.isNotEmpty()) {
+            rows.addView(TextView(app).apply {
+                text = "CUSTOM TILES"
+                textSize = 10f
+                letterSpacing = 0.12f
+                setTextColor(0xFF9BA5B5.toInt())
+                setPadding(dp(5), dp(13), 0, dp(5))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(30)))
+            customTiles.forEach { tile ->
+                when (tile.type) {
+                    EdgeBarTileContract.TYPE_APP -> {
+                        val icon = runCatching { app.packageManager.getApplicationIcon(tile.packageName!!) }.getOrNull()
+                        addCustomTileRow(tile.label, icon) {
+                            launch(EdgeBarEntry(tile.id, tile.packageName!!, tile.label))
+                        }
+                    }
+                    EdgeBarTileContract.TYPE_SYSTEM -> addCustomTileRow(tile.label, null, "⚙") {
+                        openSystemPanel(tile.actionKey.orEmpty())
+                    }
+                    EdgeBarTileContract.TYPE_AUTOMATION -> addCustomTileRow(tile.label, null, "⚡") {
+                        if (!onAutomationTile(tile.actionKey.orEmpty())) {
+                            Toast.makeText(app, "Automation engine is not connected.", Toast.LENGTH_SHORT).show()
+                        } else hide()
+                    }
+                }
+            }
         }
         if (rows.childCount == 0) {
             rows.addView(TextView(app).apply {

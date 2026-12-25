@@ -80,11 +80,12 @@ class IslandAccessibilityService : AccessibilityService() {
 
     /** The master switch: remove the island window when off, put it back when on. The service keeps running so this is instant. */
     private fun ensureEdgeBar() {
-        val renderer = edgeBarRenderer ?: EdgeBarRenderer(this).also { edgeBarRenderer = it }
+        val renderer = edgeBarRenderer ?: EdgeBarRenderer(this) { routineId -> com.ajit.dynamicisland.core.modules.ModuleRegistry.triggerEdgeBarAutomation(routineId) }.also { edgeBarRenderer = it }
         // Never expose a gesture handle that cannot open its corresponding panel.
         val rendererReady = renderer.attach()
         val entries = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value
         renderer.submit(entries)
+        renderer.submitTiles(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarTiles.value)
         if (edgeBarGestureController == null) {
             edgeBarGestureController = EdgeBarGestureController(
                 this,
@@ -94,7 +95,7 @@ class IslandAccessibilityService : AccessibilityService() {
             )
         }
         edgeBarGestureController?.setConfig(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarGestureConfig.value)
-        edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
+        edgeBarGestureController?.setAvailable((entries.isNotEmpty() || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarTiles.value.isNotEmpty()) && rendererReady)
         edgeBarGestureController?.setEnabled(com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.value)
     }
 
@@ -139,6 +140,12 @@ class IslandAccessibilityService : AccessibilityService() {
                 // Retry a transient overlay attach failure when the module publishes its entries.
                 val rendererReady = edgeBarRenderer?.attach() == true
                 edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
+            } }
+            s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarTiles.collect { tiles ->
+                edgeBarRenderer?.submitTiles(tiles)
+                val rendererReady = edgeBarRenderer?.attach() == true
+                val hasContent = com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEntries.value.isNotEmpty() || tiles.isNotEmpty()
+                edgeBarGestureController?.setAvailable(hasContent && rendererReady)
             } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarEnabled.collect { enabled ->
                 if (!enabled) edgeBarRenderer?.hide()
