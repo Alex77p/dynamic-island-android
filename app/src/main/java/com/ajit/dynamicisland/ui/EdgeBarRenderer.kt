@@ -367,7 +367,7 @@ class EdgeBarRenderer(context: Context, private val onAutomationTile: (String) -
             EdgeBarTileContract.TYPE_AUTOMATION -> {
                 if (!onAutomationTile(tile.actionKey.orEmpty())) {
                     android.widget.Toast.makeText(app,
-                        "Automation Bridge is unavailable or this trigger is not configured. Approve and connect the Automation Bridge module first.",
+                        "Automation Bridge is unavailable. Approve and connect the Automation Bridge module in Dynamic Island → Modules, then try again.",
                         android.widget.Toast.LENGTH_LONG).show()
                 } else hide()
             }
