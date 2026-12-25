@@ -67,6 +67,7 @@ class EdgeBarContractTest {
                 putInt(EdgeBarContract.G_OPACITY, -1)
                 putString(EdgeBarContract.G_PILL_STYLE, "unknown")
                 putFloat(EdgeBarContract.G_Y_FRACTION, 4f)
+                putInt(EdgeBarContract.G_X_OFFSET_DP, 999)
             }
         )
         val config = EdgeBarContract.validate(payload)!!.getBundle(EdgeBarContract.K_GESTURE)!!
@@ -77,6 +78,7 @@ class EdgeBarContractTest {
         assertEquals(0, config.getInt(EdgeBarContract.G_OPACITY))
         assertEquals("rounded", config.getString(EdgeBarContract.G_PILL_STYLE))
         assertEquals(0.95f, config.getFloat(EdgeBarContract.G_Y_FRACTION), 0.001f)
+        assertEquals(96, config.getInt(EdgeBarContract.G_X_OFFSET_DP))
     }
 
     @Test fun rejectsPayloadsOverEntryLimit() {

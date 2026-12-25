@@ -28,6 +28,8 @@ import com.ajit.dynamicisland.sdk.IIslandHost
 import com.ajit.dynamicisland.sdk.IIslandModule
 import com.ajit.dynamicisland.sdk.EdgeBarContract
 import com.ajit.dynamicisland.sdk.EdgeBarEntry
+import com.ajit.dynamicisland.sdk.EdgeBarTile
+import com.ajit.dynamicisland.sdk.EdgeBarTileContract
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest
@@ -95,6 +97,8 @@ object ModuleRegistry {
     val edgeBarEnabled: StateFlow<Boolean> = _edgeBarEnabled
     private val _edgeBarGestureConfig = MutableStateFlow(Bundle())
     val edgeBarGestureConfig: StateFlow<Bundle> = _edgeBarGestureConfig
+    private val _edgeBarTiles = MutableStateFlow<List<EdgeBarTile>>(emptyList())
+    val edgeBarTiles: StateFlow<List<EdgeBarTile>> = _edgeBarTiles
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -309,6 +313,10 @@ object ModuleRegistry {
         var edgeBarPayload: Bundle? = null
         var edgeBarEnabled: Boolean = false
         var edgeBarGestureConfig: Bundle? = null
+        var edgeBarTileRevision: Long = -1L
+        var edgeBarTilePageCount: Int = 0
+        val edgeBarTilePages = HashMap<Int, List<EdgeBarTile>>()
+        var edgeBarTiles: List<EdgeBarTile> = emptyList()
         lateinit var host: IIslandHost.Stub
 
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -333,6 +341,7 @@ object ModuleRegistry {
             edgeBarPayload = null
             edgeBarEnabled = false
             edgeBarGestureConfig = null
+            edgeBarTilePages.clear(); edgeBarTiles = emptyList(); edgeBarTileRevision = -1L; edgeBarTilePageCount = 0
             clearCards(this)
             publish()
         }
@@ -449,6 +458,31 @@ object ModuleRegistry {
                 }
             }
         }
+        override fun setEdgeBarTiles(page: Bundle?) {
+            if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || page == null || Binder.getCallingUid() != c.uid) return
+            val validated = runCatching { EdgeBarTileContract.validate(page) }.getOrNull() ?: return
+            main.post {
+                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                val revision = EdgeBarTileContract.revision(validated)
+                val pageIndex = EdgeBarTileContract.pageIndex(validated)
+                val pageCount = EdgeBarTileContract.pageCount(validated)
+                if (revision < c.edgeBarTileRevision) return@post
+                if (revision > c.edgeBarTileRevision) {
+                    if (pageIndex != 0) return@post
+                    c.edgeBarTileRevision = revision
+                    c.edgeBarTilePageCount = pageCount
+                    c.edgeBarTilePages.clear()
+                }
+                if (pageCount != c.edgeBarTilePageCount) return@post
+                c.edgeBarTilePages[pageIndex] = EdgeBarTileContract.read(validated)
+                if (c.edgeBarTilePages.size == pageCount) {
+                    c.edgeBarTiles = (0 until pageCount).flatMap { c.edgeBarTilePages[it].orEmpty() }
+                        .distinctBy { it.id }
+                    publish()
+                }
+            }
+        }
+
     }
 
     private fun activityId(pkg: String, cardId: String) = "mod:$pkg:$cardId"
@@ -554,6 +588,24 @@ object ModuleRegistry {
         try { conns[t.pkg]?.module?.onToolTapped(t.toolId) } catch (_: Exception) {}
     }
 
+    /**
+     * Dispatch an Edge Bar automation tile through the already-approved module Binder.
+     * The module's existing onToolTapped callback emits its documented Automation Bridge event.
+     */
+    fun triggerEdgeBarAutomation(actionKey: String): Boolean {
+        val toolId = EdgeBarTileContract.automationBridgeToolId(actionKey) ?: return false
+        val fullId = "$TOOL_PREFIX${EdgeBarTileContract.AUTOMATION_BRIDGE_PACKAGE}/$toolId"
+        val advertised = tool(fullId) ?: return false
+        if (advertised.activity != null) return false
+        val module = conns[advertised.pkg]?.module ?: return false
+        return try {
+            module.onToolTapped(advertised.toolId)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Open an exported activity that belongs to the module itself (never another app). */
     private fun openModuleActivity(pkg: String, cls: String, arg: String?) {
         val intent = Intent().setComponent(ComponentName(pkg, if (cls.startsWith(".")) pkg + cls else cls))
@@ -599,6 +651,7 @@ object ModuleRegistry {
         _edgeBarEntries.value = edgeEntries.distinctBy { it.packageName }.take(EdgeBarContract.MAX_ENTRIES)
         _edgeBarEnabled.value = edgeEnabled
         _edgeBarGestureConfig.value = conns.values.firstNotNullOfOrNull { it.edgeBarGestureConfig }?.let { Bundle(it) } ?: Bundle()
+        _edgeBarTiles.value = conns.values.filter { it.module != null }.flatMap { it.edgeBarTiles }.distinctBy { it.id }
     }
 
     @Volatile private var preview = false
@@ -614,7 +667,7 @@ object ModuleRegistry {
     @androidx.annotation.VisibleForTesting
     fun resetForTest() {
         preview = false; started = false; conns.clear(); iconCache.clear()
-        _modules.value = emptyList(); _tools.value = emptyList(); _tiles.value = emptyList()
+        _modules.value = emptyList(); _tools.value = emptyList(); _tiles.value = emptyList(); _edgeBarTiles.value = emptyList()
     }
 
     /** For the Diagnostics card. */

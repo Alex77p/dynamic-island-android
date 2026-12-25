@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import com.google.android.material.color.MaterialColors
+import com.ajit.dynamicisland.sdk.EdgeBarContract
 import java.util.Locale
 
 /**
@@ -191,6 +192,17 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
     private fun drawEdgeHandle(canvas: Canvas, isRightEdge: Boolean) {
         val screenH = innerScreenRect.height()
         val screenW = innerScreenRect.width()
+        val realScreenWidthDp = (resources.displayMetrics.widthPixels / density).coerceAtLeast(320f)
+        // Match the host's actual WindowManager position: the user offset is additive to the
+        // configured edge inset, and the full touch target must remain inside the display.
+        val edgeInsetDp = EdgeBarPrefs.gestureConfig(context)
+            .getInt(EdgeBarContract.G_EDGE_INSET, 32).coerceIn(8, 64)
+        val handleWidthDp = panelPrefs.handleWidth.coerceIn(40, 72)
+        val maxOffsetDp = (realScreenWidthDp - handleWidthDp).coerceAtLeast(0f)
+        val effectiveOffsetDp = (edgeInsetDp + panelPrefs.handleHorizontalOffset)
+            .toFloat().coerceIn(0f, maxOffsetDp)
+        val horizontalOffsetPx = screenW * effectiveOffsetDp / realScreenWidthDp
+        val edgeX = if (isRightEdge) innerScreenRect.right - horizontalOffsetPx else innerScreenRect.left + horizontalOffsetPx
         val realScreenHeightDp = (resources.displayMetrics.heightPixels / density).coerceAtLeast(640f)
 
         val heightRatio = (panelPrefs.handleHeight / realScreenHeightDp).coerceIn(0.06f, 0.78f)
@@ -211,20 +223,21 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
         val handleBottom = centerY + handleHeightPx / 2f
 
         // Soft translucent touch-zone rectangle behind the pill
-        val triggerFraction = (panelPrefs.handleWidth.coerceIn(40, 72) / 140f)
-        val triggerWidthPx = (screenW * triggerFraction).coerceIn(6f * density, screenW * 0.36f)
+        // Scale the preview hitbox from the same dp width used by the real host window.
+        val triggerWidthPx = (screenW * handleWidthDp / realScreenWidthDp)
+            .coerceIn(6f * density, screenW * 0.36f)
         if (isRightEdge) {
             touchZoneRect.set(
-                innerScreenRect.right - triggerWidthPx,
+                edgeX - triggerWidthPx,
                 handleTop,
-                innerScreenRect.right,
+                edgeX,
                 handleBottom
             )
         } else {
             touchZoneRect.set(
-                innerScreenRect.left,
+                edgeX,
                 handleTop,
-                innerScreenRect.left + triggerWidthPx,
+                edgeX + triggerWidthPx,
                 handleBottom
             )
         }
@@ -254,9 +267,9 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
             )
             val hintWidth = pillThicknessPx.coerceAtLeast(3f * density)
             if (isRightEdge) {
-                pillRect.set(innerScreenRect.right - hintWidth, handleTop, innerScreenRect.right, handleBottom)
+                pillRect.set(edgeX - hintWidth, handleTop, edgeX, handleBottom)
             } else {
-                pillRect.set(innerScreenRect.left, handleTop, innerScreenRect.left + hintWidth, handleBottom)
+                pillRect.set(edgeX, handleTop, edgeX + hintWidth, handleBottom)
             }
             val r = (hintWidth / 2f).coerceAtLeast(2f * density)
             canvas.drawRoundRect(pillRect, r, r, hiddenOutlinePaint)
@@ -274,13 +287,13 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
                 val bottom = handleBottom - halfStroke
 
                 val startAngle = if (isRightEdge) {
-                    val left = innerScreenRect.right - visibleWidth
-                    val right = 2f * innerScreenRect.right - left
+                    val left = edgeX - visibleWidth
+                    val right = 2f * edgeX - left
                     arcRect.set(left, top, right, bottom)
                     90f + arcIndent
                 } else {
-                    val right = innerScreenRect.left + visibleWidth
-                    val left = 2f * innerScreenRect.left - right
+                    val right = edgeX + visibleWidth
+                    val left = 2f * edgeX - right
                     arcRect.set(left, top, right, bottom)
                     270f + arcIndent
                 }
@@ -299,16 +312,16 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
                 val r = (pillThicknessPx * 0.85f).coerceAtLeast(3f * density)
                 if (isRightEdge) {
                     pillRect.set(
-                        innerScreenRect.right - pillThicknessPx,
+                        edgeX - pillThicknessPx,
                         handleTop,
-                        innerScreenRect.right,
+                        edgeX,
                         handleBottom
                     )
                 } else {
                     pillRect.set(
-                        innerScreenRect.left,
+                        edgeX,
                         handleTop,
-                        innerScreenRect.left + pillThicknessPx,
+                        edgeX + pillThicknessPx,
                         handleBottom
                     )
                 }
@@ -331,16 +344,16 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
                 val inset = 2.5f * density
                 if (isRightEdge) {
                     pillRect.set(
-                        innerScreenRect.right - inset - pillThicknessPx,
+                        edgeX - inset - pillThicknessPx,
                         handleTop,
-                        innerScreenRect.right - inset,
+                        edgeX - inset,
                         handleBottom
                     )
                 } else {
                     pillRect.set(
-                        innerScreenRect.left + inset,
+                        edgeX + inset,
                         handleTop,
-                        innerScreenRect.left + inset + pillThicknessPx,
+                        edgeX + inset + pillThicknessPx,
                         handleBottom
                     )
                 }
@@ -353,16 +366,16 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
                 // PILL_STYLE_ROUNDED (Modern Rounded bar attached to screen edge)
                 if (isRightEdge) {
                     pillRect.set(
-                        innerScreenRect.right - pillThicknessPx,
+                        edgeX - pillThicknessPx,
                         handleTop,
-                        innerScreenRect.right,
+                        edgeX,
                         handleBottom
                     )
                 } else {
                     pillRect.set(
-                        innerScreenRect.left,
+                        edgeX,
                         handleTop,
-                        innerScreenRect.left + pillThicknessPx,
+                        edgeX + pillThicknessPx,
                         handleBottom
                     )
                 }

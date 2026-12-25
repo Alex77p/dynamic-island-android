@@ -6,7 +6,7 @@ package com.ajit.dynamicisland.sdk
  * new keys are optional, unknown keys are ignored.
  */
 object IslandContract {
-    const val API_VERSION = 3
+    const val API_VERSION = 4
 
     const val HOST_PACKAGE = "com.ajit.dynamicisland"
     const val DEBUG_HOST_PACKAGE = "com.ajit.dynamicisland.debug"

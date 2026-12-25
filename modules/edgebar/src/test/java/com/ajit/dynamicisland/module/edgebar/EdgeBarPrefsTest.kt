@@ -2,6 +2,8 @@ package com.ajit.dynamicisland.module.edgebar
 
 import android.content.Context
 import com.ajit.dynamicisland.sdk.EdgeBarContract
+import com.ajit.dynamicisland.sdk.EdgeBarTile
+import com.ajit.dynamicisland.sdk.EdgeBarTileContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -74,6 +76,7 @@ class EdgeBarPrefsTest {
         appearance.pillStyle = "glow"
         appearance.showPill = false
         appearance.handleYFraction = 0.63f
+        appearance.handleHorizontalOffset = 64
 
         val config = EdgeBarPrefs.gestureConfig(context)
         assertEquals(240, config.getInt(EdgeBarContract.G_HANDLE_HEIGHT_DP))
@@ -84,6 +87,19 @@ class EdgeBarPrefsTest {
         assertEquals("glow", config.getString(EdgeBarContract.G_PILL_STYLE))
         assertFalse(config.getBoolean(EdgeBarContract.G_SHOW_PILL))
         assertEquals(0.63f, config.getFloat(EdgeBarContract.G_Y_FRACTION), 0.001f)
+        assertEquals(64, config.getInt(EdgeBarContract.G_X_OFFSET_DP))
+    }
+
+    @Test
+    fun customTilesPersistInOrderIndependentlyOfAppFavorites() {
+        val tiles = (0 until 30).map {
+            EdgeBarTile("tile_$it", EdgeBarTileContract.TYPE_SYSTEM, "Panel $it", actionKey = "wifi")
+        }
+        EdgeBarPrefs.setPackages(context, listOf("com.example.mail"))
+        EdgeBarPrefs.setTiles(context, tiles)
+        assertEquals(30, EdgeBarPrefs.tiles(context).size)
+        assertEquals(tiles, EdgeBarPrefs.tiles(context))
+        assertEquals(listOf("com.example.mail"), EdgeBarPrefs.orderedPackages(context))
     }
 
     @Test

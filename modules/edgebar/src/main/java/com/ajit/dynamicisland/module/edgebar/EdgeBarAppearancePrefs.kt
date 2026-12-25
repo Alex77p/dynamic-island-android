@@ -46,6 +46,10 @@ class EdgeBarAppearancePrefs(context: Context) {
         get() = prefs.getFloat(KEY_Y_FRACTION, 0.5f)
         set(value) { prefs.edit().putFloat(KEY_Y_FRACTION, value.coerceIn(0.05f, 0.95f)).apply() }
 
+    var handleHorizontalOffset: Int
+        get() = prefs.getInt(KEY_HORIZONTAL_OFFSET, 0).coerceIn(0, 96)
+        set(value) { prefs.edit().putInt(KEY_HORIZONTAL_OFFSET, value.coerceIn(0, 96)).apply() }
+
     var handleYFractionLandscape: Float
         get() = prefs.getFloat(KEY_Y_FRACTION_LANDSCAPE, 0.5f)
         set(value) { prefs.edit().putFloat(KEY_Y_FRACTION_LANDSCAPE, value.coerceIn(0.05f, 0.95f)).apply() }
@@ -71,6 +75,7 @@ class EdgeBarAppearancePrefs(context: Context) {
         private const val KEY_PILL_STYLE = "appearance_pill_style"
         private const val KEY_SHOW_PILL = "appearance_show_pill"
         private const val KEY_Y_FRACTION = "appearance_y_fraction"
+        private const val KEY_HORIZONTAL_OFFSET = "appearance_horizontal_offset"
         private const val KEY_Y_FRACTION_LANDSCAPE = "appearance_y_fraction_landscape"
         private const val KEY_VERTICAL_OFFSET = "appearance_vertical_offset"
     }

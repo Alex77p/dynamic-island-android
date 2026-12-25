@@ -2,6 +2,10 @@ package com.ajit.dynamicisland.module.edgebar
 
 import android.content.Context
 import android.os.Bundle
+import org.json.JSONArray
+import org.json.JSONObject
+import com.ajit.dynamicisland.sdk.EdgeBarTile
+import com.ajit.dynamicisland.sdk.EdgeBarTileContract
 import com.ajit.dynamicisland.sdk.EdgeBarContract
 
 /** Private, durable settings for the independent Edge Bar module. */
@@ -23,6 +27,7 @@ object EdgeBarPrefs {
     private const val KEY_INWARD_ACTION = "inward_action"
     private const val KEY_OUTWARD_ACTION = "outward_action"
     private const val KEY_HAPTICS = "haptics"
+    private const val KEY_CUSTOM_TILES = "custom_tiles"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -51,6 +56,37 @@ object EdgeBarPrefs {
             .putString(KEY_PACKAGE_ORDER, ordered.joinToString("\n"))
             .remove(KEY_PACKAGES)
             .apply()
+    }
+
+    /** Ordered custom tiles are stored independently from the legacy 12-app launcher list. */
+    fun tiles(context: Context): List<EdgeBarTile> {
+        val raw = prefs(context).getString(KEY_CUSTOM_TILES, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val candidate = EdgeBarTile(
+                        item.optString("id"), item.optString("type"), item.optString("label"),
+                        item.optString("package").takeIf { it.isNotBlank() },
+                        item.optString("action").takeIf { it.isNotBlank() }
+                    )
+                    if (runCatching { EdgeBarTileContract.createPages(listOf(candidate)); true }.getOrDefault(false)) add(candidate)
+                }
+            }.distinctBy { it.id }
+        }.getOrDefault(emptyList())
+    }
+
+    fun setTiles(context: Context, tiles: Collection<EdgeBarTile>) {
+        val clean = tiles.distinctBy { it.id }.filter { runCatching { EdgeBarTileContract.createPages(listOf(it)); true }.getOrDefault(false) }
+        val array = JSONArray()
+        clean.forEach { tile ->
+            array.put(JSONObject().apply {
+                put("id", tile.id); put("type", tile.type); put("label", tile.label)
+                put("package", tile.packageName ?: ""); put("action", tile.actionKey ?: "")
+            })
+        }
+        prefs(context).edit().putString(KEY_CUSTOM_TILES, array.toString()).apply()
     }
 
     fun launchMode(context: Context): String =
@@ -99,6 +135,7 @@ object EdgeBarPrefs {
             putString(EdgeBarContract.G_PILL_STYLE, appearance.pillStyle)
             putBoolean(EdgeBarContract.G_SHOW_PILL, appearance.showPill)
             putFloat(EdgeBarContract.G_Y_FRACTION, appearance.handleYFraction)
+            putInt(EdgeBarContract.G_X_OFFSET_DP, appearance.handleHorizontalOffset)
         }
     }
 

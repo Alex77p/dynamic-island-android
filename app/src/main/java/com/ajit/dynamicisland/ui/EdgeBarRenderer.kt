@@ -13,20 +13,23 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
+import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.LinearLayoutManager
 import android.widget.TextView
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.ajit.dynamicisland.sdk.EdgeBarContract
 import com.ajit.dynamicisland.sdk.EdgeBarEntry
+import com.ajit.dynamicisland.sdk.EdgeBarTile
+import com.ajit.dynamicisland.sdk.EdgeBarTileContract
 import kotlin.math.roundToInt
 
 /**
  * Host-owned Edge Bar surface. Modules contribute only bounded package entries; the trusted
  * AccessibilityService owns the accessibility-overlay window and its lifecycle.
  */
-class EdgeBarRenderer(context: Context) {
+class EdgeBarRenderer(context: Context, private val onAutomationTile: (String) -> Boolean = { false }) {
     // Keep the service context for WindowManager: an application context does not carry the
     // AccessibilityService window token needed for TYPE_ACCESSIBILITY_OVERLAY.
     private val serviceContext = context
@@ -60,16 +63,13 @@ class EdgeBarRenderer(context: Context) {
         elevation = dp(18).toFloat()
         clipToOutline = true
     }
-    private val rows = LinearLayout(app).apply {
-        orientation = LinearLayout.VERTICAL
-    }
-    private val scroll = ScrollView(app).apply {
-        isFillViewport = false
+    private val panelAdapter = EdgeBarPanelAdapter()
+    private val scroll = RecyclerView(app).apply {
+        layoutManager = LinearLayoutManager(app)
+        adapter = panelAdapter
+        setHasFixedSize(true)
         clipToPadding = false
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        addView(rows, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
-        ))
     }
 
     private val params = WindowManager.LayoutParams(
@@ -93,6 +93,7 @@ class EdgeBarRenderer(context: Context) {
     private var panelWidth = dp(288)
     private var motion: SpringAnimation? = null
     private var entries: List<EdgeBarEntry> = emptyList()
+    private var customTiles: List<EdgeBarTile> = emptyList()
 
     init {
         panel.addView(TextView(app).apply {
@@ -177,15 +178,22 @@ class EdgeBarRenderer(context: Context) {
         if (entries == bounded) return
         entries = bounded
         rebuildRows()
-        if (entries.isEmpty()) hide()
+        if (entries.isEmpty() && customTiles.isEmpty()) hide()
     }
+    fun submitTiles(value: List<EdgeBarTile>) {
+        if (customTiles == value) return
+        customTiles = value
+        rebuildRows()
+        if (entries.isEmpty() && customTiles.isEmpty()) hide()
+    }
+
 
     /** Toggle visibility in response to the host-owned handle. */
     fun toggle() { if (shown) hide() else show() }
 
     /** Called by the gesture controller in milestone 4.3. */
     fun show() {
-        if (!attached || shown || entries.isEmpty()) return
+        if (!attached || shown || (entries.isEmpty() && customTiles.isEmpty())) return
         shown = true
         root.animate().cancel()
         root.visibility = View.VISIBLE
@@ -349,20 +357,84 @@ class EdgeBarRenderer(context: Context) {
         const val TAG = "EdgeBarRenderer"
     }
 
+    private fun handleCustomTile(tile: EdgeBarTile) {
+        when (tile.type) {
+            EdgeBarTileContract.TYPE_APP -> {
+                val pkg = tile.packageName ?: return
+                launch(EdgeBarEntry(tile.id, pkg, tile.label))
+            }
+            EdgeBarTileContract.TYPE_SYSTEM -> openSystemPanel(tile.actionKey.orEmpty())
+            EdgeBarTileContract.TYPE_AUTOMATION -> {
+                if (!onAutomationTile(tile.actionKey.orEmpty())) {
+                    android.widget.Toast.makeText(app,
+                        "Automation Bridge is unavailable. Approve and connect the Automation Bridge module in Dynamic Island → Modules, then try again.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                } else hide()
+            }
+        }
+    }
+
+    private fun openSystemPanel(key: String) {
+        val action = when (key) {
+            "internet" -> android.provider.Settings.ACTION_WIRELESS_SETTINGS
+            "wifi" -> android.provider.Settings.ACTION_WIFI_SETTINGS
+            "nfc" -> android.provider.Settings.ACTION_NFC_SETTINGS
+            "volume", "sound" -> android.provider.Settings.ACTION_SOUND_SETTINGS
+            "battery" -> android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "display" -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
+            else -> null
+        } ?: return
+        try {
+            app.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            hide()
+        } catch (error: Exception) {
+            Log.w(TAG, "System settings destination unavailable: $key", error)
+            android.widget.Toast.makeText(app, "This settings page is unavailable on this device.",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun rebuildRows() {
-        rows.removeAllViews()
-        entries.forEach { entry ->
-            val launchIntent = try {
-                app.packageManager.getLaunchIntentForPackage(entry.packageName)
-            } catch (_: Exception) { null }
-            if (launchIntent == null) return@forEach
-            val label = try {
-                app.packageManager.getApplicationLabel(
-                    app.packageManager.getApplicationInfo(entry.packageName, 0)
-                ).toString()
-            } catch (_: Exception) { entry.label }
-            val icon = try { app.packageManager.getApplicationIcon(entry.packageName) }
-                catch (_: Exception) { null }
+        val items = ArrayList<PanelRow>(entries.size + customTiles.size + 2)
+        if (entries.isNotEmpty()) {
+            items += PanelRow(section = "APPS")
+            entries.forEach { items += PanelRow(entry = it) }
+        }
+        if (customTiles.isNotEmpty()) {
+            items += PanelRow(section = "CUSTOM TILES")
+            customTiles.forEach { items += PanelRow(tile = it) }
+        }
+        panelAdapter.submit(items)
+    }
+
+    private data class PanelRow(
+        val section: String? = null,
+        val entry: EdgeBarEntry? = null,
+        val tile: EdgeBarTile? = null
+    )
+
+    private inner class EdgeBarPanelAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        private val items = ArrayList<PanelRow>()
+
+        fun submit(value: List<PanelRow>) {
+            items.clear()
+            items.addAll(value)
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount() = items.size
+        override fun getItemViewType(position: Int) = if (items[position].section != null) 0 else 1
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            if (viewType == 0) {
+                val header = TextView(app).apply {
+                    textSize = 10f
+                    letterSpacing = 0.12f
+                    setTextColor(0xFF9BA5B5.toInt())
+                    setPadding(dp(5), dp(13), 0, dp(5))
+                }
+                return HeaderHolder(header)
+            }
             val row = LinearLayout(app).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -372,38 +444,82 @@ class EdgeBarRenderer(context: Context) {
                     cornerRadius = dp(17).toFloat()
                 }
                 minimumHeight = dp(62)
+                isClickable = true
+                isFocusable = true
             }
-            val image = ImageView(app).apply {
-                setImageDrawable(icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            val iconFrame = FrameLayout(app)
+            val image = ImageView(app).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+            val glyph = TextView(app).apply {
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
             }
-            row.isClickable = true
-            row.isFocusable = true
-            row.setOnClickListener { launch(entry) }
-            row.addView(image, LinearLayout.LayoutParams(dp(42), dp(42)))
-            row.addView(TextView(app).apply {
-                text = label.take(48)
+            iconFrame.addView(image, FrameLayout.LayoutParams(dp(42), dp(42)))
+            iconFrame.addView(glyph, FrameLayout.LayoutParams(dp(42), dp(42)))
+            val label = TextView(app).apply {
                 textSize = 15f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(dp(13), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            rows.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
-            ).apply {
-                topMargin = dp(5); bottomMargin = dp(5)
-            })
+            }
+            row.addView(iconFrame, LinearLayout.LayoutParams(dp(42), dp(42)))
+            row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            return TileHolder(row, image, glyph, label)
         }
-        if (rows.childCount == 0) {
-            rows.addView(TextView(app).apply {
-                text = "Add apps from your Edge Bar module"
-                textSize = 13f
-                setTextColor(0xFFB8C0CC.toInt())
-                gravity = Gravity.CENTER
-                setPadding(0, dp(16), 0, dp(16))
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64)))
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val item = items[position]
+            if (holder is HeaderHolder) {
+                holder.title.text = item.section
+                return
+            }
+            holder as TileHolder
+            val entry = item.entry
+            val tile = item.tile
+            val label: String
+            val icon: android.graphics.drawable.Drawable?
+            val glyph: String?
+            if (entry != null) {
+                label = try {
+                    app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(entry.packageName, 0)).toString()
+                } catch (_: Exception) { entry.label }
+                icon = runCatching { app.packageManager.getApplicationIcon(entry.packageName) }.getOrNull()
+                glyph = null
+                holder.itemView.setOnClickListener { launch(entry) }
+            } else if (tile != null) {
+                label = tile.label
+                icon = if (tile.type == EdgeBarTileContract.TYPE_APP) {
+                    runCatching { app.packageManager.getApplicationIcon(tile.packageName!!) }.getOrNull()
+                } else null
+                glyph = when (tile.type) {
+                    EdgeBarTileContract.TYPE_SYSTEM -> "⚙"
+                    EdgeBarTileContract.TYPE_AUTOMATION -> "⚡"
+                    else -> null
+                }
+                holder.itemView.setOnClickListener { handleCustomTile(tile) }
+            } else {
+                label = ""
+                icon = null
+                glyph = null
+                holder.itemView.setOnClickListener(null)
+            }
+            holder.label.text = label.take(EdgeBarContract.MAX_LABEL_LENGTH)
+            holder.image.setImageDrawable(icon)
+            holder.image.visibility = if (icon != null) View.VISIBLE else View.GONE
+            holder.glyph.text = glyph.orEmpty()
+            holder.glyph.visibility = if (glyph != null) View.VISIBLE else View.GONE
+            holder.itemView.contentDescription = label
         }
     }
+
+    private class HeaderHolder(val title: TextView) : RecyclerView.ViewHolder(title)
+    private class TileHolder(
+        root: View,
+        val image: ImageView,
+        val glyph: TextView,
+        val label: TextView
+    ) : RecyclerView.ViewHolder(root)
+
 }

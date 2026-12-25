@@ -63,6 +63,11 @@ abstract class IslandModuleService : Service() {
         override fun clearEdgeBar() {
             try { host?.clearEdgeBar() } catch (e: Exception) { Log.w(TAG, "Edge Bar clear failed", e) }
         }
+        /** Publish custom tiles as small ordered Binder pages. */
+        override fun setEdgeBarTiles(tiles: List<EdgeBarTile>) {
+            try { EdgeBarTileContract.createPages(tiles).forEach { host?.setEdgeBarTiles(it) } }
+            catch (e: Exception) { Log.w(TAG, "Edge Bar tile update rejected", e) }
+        }
     }
 
     open fun onIslandConnected() {}
@@ -152,6 +157,8 @@ interface IslandClient {
     fun setEdgeBar(entries: List<EdgeBarEntry>, enabled: Boolean = true, gestureConfig: Bundle? = null)
     /** API 3: remove this module's Edge Bar contribution. */
     fun clearEdgeBar()
+    /** API 4: publish custom Edge Bar tiles independently of app launcher entries. */
+    fun setEdgeBarTiles(tiles: List<EdgeBarTile>)
 }
 
 /**
