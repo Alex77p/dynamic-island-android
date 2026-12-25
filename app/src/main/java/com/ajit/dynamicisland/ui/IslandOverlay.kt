@@ -517,7 +517,7 @@ class IslandOverlay(
             isPanel(expandedId) -> Mode.EXPANDED
             expActivity != null -> Mode.EXPANDED
             primary != null -> Mode.COMPACT
-            prefs.showIdle || prefs.calibrate -> Mode.IDLE
+            dismissed.isNotEmpty() || prefs.showIdle || prefs.calibrate -> Mode.IDLE
             else -> Mode.HIDDEN
         }
         render(target, if (target == Mode.EXPANDED) expActivity else primary)
