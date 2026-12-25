@@ -176,6 +176,8 @@ class IslandOverlay(
 
     // ---- state
     private var attached = false
+    // View hierarchy is retained across detach/reattach; never add the same child twice.
+    private var viewsInitialized = false
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         if (attached) handler.post { refresh() }
     }
@@ -218,8 +220,9 @@ class IslandOverlay(
     private val collapseRunnable = Runnable { if (input == null) collapse() }
     private val tickRunnable = object : Runnable {
         override fun run() {
-            tickers.forEach { it() }
-            handler.postDelayed(this, 500)
+            if (!attached || tickers.isEmpty()) return
+            tickers.toList().forEach { it() }
+            if (attached && tickers.isNotEmpty()) handler.postDelayed(this, 500)
         }
     }
 
@@ -228,18 +231,18 @@ class IslandOverlay(
     fun attach() {
         if (attached) return
         geo = computeGeo()
-        compactRow.addView(compactLeft, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        compactRow.addView(compactGap, LinearLayout.LayoutParams(geo.camGap, 1))
-        compactRow.addView(compactRight, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        pill.addView(compactRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        pill.addView(expandedHost, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        if (compactLeft.parent == null) compactRow.addView(compactLeft, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        if (compactGap.parent == null) compactRow.addView(compactGap, LinearLayout.LayoutParams(geo.camGap, 1))
+        if (compactRight.parent == null) compactRow.addView(compactRight, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        if (compactRow.parent == null) pill.addView(compactRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (expandedHost.parent == null) pill.addView(expandedHost, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         privacyDot.background = circle(Color.GREEN)
-        pill.addView(privacyDot, FrameLayout.LayoutParams(dp(7), dp(7), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(10) })
-        root.addView(leftSpacer, LinearLayout.LayoutParams(0, 1))
-        root.addView(pill, LinearLayout.LayoutParams(geo.idleW, geo.idleH))
-        bubble.addView(bubbleCircle, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        bubble.addView(bubbleBadge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(14), Gravity.TOP or Gravity.END))
-        root.addView(bubble, LinearLayout.LayoutParams(geo.compactH, geo.compactH).apply { marginStart = dp(6) })
+        if (privacyDot.parent == null) pill.addView(privacyDot, FrameLayout.LayoutParams(dp(7), dp(7), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(10) })
+        if (leftSpacer.parent == null) root.addView(leftSpacer, LinearLayout.LayoutParams(0, 1))
+        if (pill.parent == null) root.addView(pill, LinearLayout.LayoutParams(geo.idleW, geo.idleH))
+        if (bubbleCircle.parent == null) bubble.addView(bubbleCircle, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (bubbleBadge.parent == null) bubble.addView(bubbleBadge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(14), Gravity.TOP or Gravity.END))
+        if (bubble.parent == null) root.addView(bubble, LinearLayout.LayoutParams(geo.compactH, geo.compactH).apply { marginStart = dp(6) })
         bubble.isVisible = false
         expandedHost.isVisible = false
 
@@ -280,6 +283,7 @@ class IslandOverlay(
             v.onApplyWindowInsets(insets)
         }
 
+        viewsInitialized = true
         curW = geo.idleW; curH = geo.idleH; curR = geo.idleH / 2f
         applyPill(curW, curH, curR)
         try {
@@ -308,15 +312,32 @@ class IslandOverlay(
     }
 
     fun detach() {
+        // Capture window ownership before clearing state so repeated detach calls are harmless.
+        val removeTouchWindow = touchAttached
+        val removeDrawingWindow = attached
+        if (!removeTouchWindow && !removeDrawingWindow && !viewsInitialized) return
+
+        if (input != null) endInput()
         prefs.sp.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        stopTicking()
+        tickers.clear()
         handler.removeCallbacksAndMessages(null)
-        animator?.cancel()
-        springAnimator?.cancel()
-        edgeAnimator?.cancel()
-        if (touchAttached) try { wm.removeView(touchView) } catch (_: Exception) {}
-        if (attached) try { wm.removeView(root) } catch (_: Exception) {}
-        attached = false; touchAttached = false
+
+        // Cancel both property animators and view-owned animations; none may outlive this attachment.
+        attached = false
+        touchAttached = false
+        animator?.cancel(); animator = null
+        springAnimator?.cancel(); springAnimator = null
+        edgeAnimator?.cancel(); edgeAnimator = null
+        root.animate().cancel()
+        pill.animate().cancel()
+        compactRow.animate().cancel()
+        expandedHost.animate().cancel()
+
+        if (removeTouchWindow) try { wm.removeView(touchView) } catch (_: Exception) {}
+        if (removeDrawingWindow) try { wm.removeView(root) } catch (_: Exception) {}
         drawApplied = ""; touchApplied = ""
+        IslandDebug.overlayAttached = "no"
     }
 
     fun onSettingsChanged() {
