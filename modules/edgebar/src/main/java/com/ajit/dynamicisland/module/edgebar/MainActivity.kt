@@ -11,6 +11,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import com.ajit.dynamicisland.sdk.EdgeBarContract
+import com.ajit.dynamicisland.sdk.EdgeBarTile
+import com.ajit.dynamicisland.sdk.EdgeBarTileContract
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.card.MaterialCardView
@@ -77,6 +79,13 @@ class MainActivity : AppCompatActivity() {
         apps.addView(appsSummary)
         apps.addView(button("Choose apps") { chooseApps() }, matchWrap().apply { topMargin = dp(12) })
         apps.addView(button("Reorder favorites") { reorderFavorites() }, matchWrap().apply { topMargin = dp(8) })
+
+        val customTiles = section("Custom tiles")
+        val tileSummary = text("", 14f, 0xFFADB6C5.toInt(), false)
+        customTiles.addView(tileSummary)
+        tileSummary.text = "${EdgeBarPrefs.tiles(this).size} custom tiles · independent of the 12-app launcher limit"
+        customTiles.addView(button("Add custom tile") { chooseCustomTile() }, matchWrap().apply { topMargin = dp(10) })
+        customTiles.addView(button("Manage custom tiles") { manageCustomTiles() }, matchWrap().apply { topMargin = dp(8) })
 
         val behavior = section("App opening")
         modeSummary = text("", 14f, 0xFFADB6C5.toInt(), false)
@@ -260,6 +269,84 @@ class MainActivity : AppCompatActivity() {
                 .show()
         }
         showOrder()
+    }
+
+    private fun chooseCustomTile() {
+        MaterialAlertDialogBuilder(this).setTitle("Add custom tile")
+            .setItems(arrayOf("App shortcut", "System settings panel", "Automation trigger")) { _, which ->
+                when (which) { 0 -> chooseTileApp(); 1 -> chooseSystemTile(); 2 -> createAutomationTile() }
+            }.show()
+    }
+
+    private fun saveCustomTile(tile: EdgeBarTile) {
+        EdgeBarPrefs.setTiles(this, EdgeBarPrefs.tiles(this) + tile)
+        EdgeBarModule.refresh(this)
+        Toast.makeText(this, "Custom tile added", Toast.LENGTH_SHORT).show()
+        render()
+    }
+
+    private fun chooseTileApp() {
+        val apps = discoverLaunchableApps()
+        if (apps.isEmpty()) return
+        MaterialAlertDialogBuilder(this).setTitle("Choose shortcut app")
+            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
+                val app = apps[index]
+                saveCustomTile(EdgeBarTile(java.util.UUID.randomUUID().toString().replace("-", ""),
+                    EdgeBarTileContract.TYPE_APP, app.label.take(EdgeBarContract.MAX_LABEL_LENGTH), app.packageName))
+            }.show()
+    }
+
+    private fun chooseSystemTile() {
+        val labels = arrayOf("Internet controls", "Wi-Fi settings", "NFC settings", "Volume settings", "Battery settings", "Display settings", "Sound settings")
+        val actions = arrayOf("internet", "wifi", "nfc", "volume", "battery", "display", "sound")
+        MaterialAlertDialogBuilder(this).setTitle("Choose system panel")
+            .setItems(labels) { _, index ->
+                saveCustomTile(EdgeBarTile(java.util.UUID.randomUUID().toString().replace("-", ""),
+                    EdgeBarTileContract.TYPE_SYSTEM, labels[index], actionKey = actions[index]))
+            }.show()
+    }
+
+    private fun createAutomationTile() {
+        val input = android.widget.EditText(this).apply { hint = "Routine identifier"; setSingleLine(true) }
+        MaterialAlertDialogBuilder(this).setTitle("Automation trigger")
+            .setMessage("Enter the routine identifier used by your automation integration.")
+            .setView(input)
+            .setPositiveButton("Add") { _, _ ->
+                val routine = input.text.toString().trim()
+                if (!routine.matches(Regex("[A-Za-z0-9_.:-]{1,96}"))) {
+                    Toast.makeText(this, "Invalid routine identifier.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                saveCustomTile(EdgeBarTile(java.util.UUID.randomUUID().toString().replace("-", ""),
+                    EdgeBarTileContract.TYPE_AUTOMATION, "Automation · $routine".take(EdgeBarContract.MAX_LABEL_LENGTH),
+                    actionKey = routine))
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun manageCustomTiles() {
+        val tiles = EdgeBarPrefs.tiles(this).toMutableList()
+        if (tiles.isEmpty()) {
+            Toast.makeText(this, "No custom tiles added yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        fun showList() {
+            MaterialAlertDialogBuilder(this).setTitle("Manage custom tiles")
+                .setItems(tiles.mapIndexed { index, tile -> "${index + 1}. ${tile.label}" }.toTypedArray()) { _, index ->
+                    val tile = tiles[index]
+                    MaterialAlertDialogBuilder(this).setTitle(tile.label)
+                        .setItems(arrayOf("Move up", "Move down", "Remove")) { _, action ->
+                            when (action) {
+                                0 -> if (index > 0) { tiles.removeAt(index); tiles.add(index - 1, tile) }
+                                1 -> if (index < tiles.lastIndex) { tiles.removeAt(index); tiles.add(index + 1, tile) }
+                                2 -> tiles.removeAt(index)
+                            }
+                            EdgeBarPrefs.setTiles(this, tiles)
+                            EdgeBarModule.refresh(this)
+                            showList()
+                        }.setNegativeButton("Cancel", null).show()
+                }.setPositiveButton("Done", null).show()
+        }
+        showList()
     }
 
     private fun chooseLaunchMode() {
