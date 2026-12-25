@@ -22,6 +22,17 @@ import kotlin.math.roundToInt
 
 internal enum class EdgeBarGesture { OPEN, DISMISS, TAP, NONE }
 
+/**
+ * Horizontal offset is the actual gap from the selected display edge.
+ * WindowManager's START/END gravity already anchors the handle to that edge,
+ * so adding the gesture edge-inset here incorrectly prevents it from reaching
+ * the screen border even when the position slider is at zero.
+ */
+internal fun edgeBarHandleOffsetDp(displayWidthDp: Float, handleWidthDp: Int, requestedOffsetDp: Int): Int {
+    val maxOffset = (displayWidthDp - handleWidthDp).toInt().coerceAtLeast(0)
+    return requestedOffsetDp.coerceIn(0, maxOffset)
+}
+
 internal data class EdgeBarGestureSettings(
     val enabled: Boolean = true,
     val side: String = C.SIDE_RIGHT,
@@ -165,8 +176,7 @@ class EdgeBarGestureController(
         val density = serviceContext.resources.displayMetrics.density.coerceAtLeast(0.1f)
         val displayWidthDp = serviceContext.resources.displayMetrics.widthPixels / density
         val handleWidthDp = maxOf(settings.handleSizeDp, settings.handleWidthDp)
-        val maxOffset = (displayWidthDp - handleWidthDp).toInt().coerceAtLeast(0)
-        return (settings.edgeInsetDp + settings.horizontalOffsetDp).coerceIn(0, maxOffset)
+        return edgeBarHandleOffsetDp(displayWidthDp, handleWidthDp, settings.horizontalOffsetDp)
     }
 
     private fun refreshAttachment() {
