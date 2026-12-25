@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0 (25 Dec 2026): Custom Edge Bar, live music preview and reliability
+
+- **Edge Bar 1.1.0:** adjustable horizontal placement, a dedicated custom tile collection, app shortcuts, supported Android Settings destinations and Automation Bridge triggers. Add, reorder and remove tiles independently of the existing app launcher list.
+- **Music customization:** interactive live preview with local demo playback, seeking, sample artwork and timed lyrics. Preview actions are isolated from real media sessions. Adds Ambient Album Wave and expanded artwork presentation while preserving existing playback controls and visual effects.
+- **Overlay lifecycle hardening:** explicit drawing/touch-window attachment ownership, retryable cleanup after partial failures, orphaned touch-window recovery, and corrected touch routing between normal and fallback modes.
+- **Service and module reliability:** stale Binder/service callbacks are rejected, module-description work is bounded and cancellable, reconnects preserve initial attachment, and media/session callbacks are serialized and generation-checked.
+- **No new root or privileged-access requirement.** Android WindowManager and service integration still require physical-device regression testing; that validation is tracked separately and is not claimed complete.
+
 ## 2.4.4 (24 Dec 2026): Edge Bar, music customization and Battery
 - **Standalone Edge Bar:** an optional app-launcher panel integrated through the host-owned edge handle, with up to 12 chosen apps, gesture and appearance controls, and configurable launch modes.
 - **Music customization:** expanded media artwork, blurred album-art backgrounds, animated visual effects, spinning artwork, seek controls, layout options and synchronized lyrics, with optional LRCLIB lookup.
