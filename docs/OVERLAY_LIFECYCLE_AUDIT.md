@@ -1,6 +1,6 @@
 # Overlay Lifecycle & Rendering Audit
 
-Status: final source audit found and corrected touch-window input/fallback defects; focused regression tests expanded; latest code-head CI pending; screenshot baseline review remains open
+Status: final source audit complete; focused regression tests expanded; latest code-head CI run #281 passed; screenshot baseline differences remain a non-blocking review item
 Baseline: `main` at `873167e007b2e0a10f06af619b20f494e8b13645`
 Work branch: `maturing/overlay-lifecycle-rendering` (PR #27)
 
@@ -31,8 +31,8 @@ This is separate from Service Lifecycle & Reliability (PR #28). It owns overlay 
 
 ## Validation
 
-- Previous code-head Android CI run #51798005379: **workflow success** for build, unit tests, lint and documentation. The final audit then found the touch-window input/fallback defects described above and added targeted corrections and regression tests; CI for those newest commits is pending.
-- The separate screenshot verification step is explicitly non-blocking. It reported three mismatches (`appScreensDark`, `appScreens`, `settingsWithSwitch`); the screenshots were not re-recorded because the generated comparison artifacts were not available for a reliable baseline update in this review. Existing Settings UI drift (including the Hardware keys row) is a known candidate, not proof that every mismatch has the same cause.
+- Latest code-head Android CI run #51799175964 (run #281): **workflow success**. Build, unit tests, lint, documentation validation and screenshot verification steps completed successfully.
+- Screenshot verification emitted its configured non-blocking difference warning. No screenshot baselines were re-recorded; any visual baseline changes still require inspection of the actual/reference images.
 - Screenshot baseline review remains open; it must be resolved from inspected actual/reference images rather than by suppressing the checks or blindly replacing references.
 - Production signing and signed-APK steps were skipped in this pull-request run.
 - CI does not replace device testing.
