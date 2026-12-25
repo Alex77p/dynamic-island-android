@@ -96,16 +96,26 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
     private var lastBtName: String? = null
     private var lastBtAt = 0L
     private var offline = false
+    private var started = false
+
+    // A network hand-off can briefly report no active network. Keep one cancellable check,
+    // rather than leaving anonymous delayed work alive after this monitor is stopped.
+    private val delayedOfflineCheck = Runnable {
+        if (!started) return@Runnable
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true) online(false)
+    }
     private val cm = ctx.getSystemService(ConnectivityManager::class.java)
 
     private val netCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { handler.post { online(true) } }
+        override fun onAvailable(network: Network) {
+            handler.removeCallbacks(delayedOfflineCheck)
+            handler.post { if (started) online(true) }
+        }
         override fun onLost(network: Network) {
             // Wait a moment: switching Wi-Fi → mobile data briefly loses the network.
-            handler.postDelayed({
-                val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-                if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true) online(false)
-            }, 2500)
+            handler.removeCallbacks(delayedOfflineCheck)
+            if (started) handler.postDelayed(delayedOfflineCheck, 2500)
         }
     }
 
@@ -178,6 +188,8 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
     }
 
     fun start() {
+        if (started) return
+        started = true
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
@@ -204,6 +216,9 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
     }
 
     fun stop() {
+        if (!started) return
+        started = false
+        handler.removeCallbacks(delayedOfflineCheck)
         try { ctx.unregisterReceiver(receiver) } catch (_: Exception) {}
         try { cm?.unregisterNetworkCallback(netCallback) } catch (_: Exception) {}
         try { cameraManager.unregisterAvailabilityCallback(cameraCallback) } catch (_: Exception) {}
