@@ -30,6 +30,7 @@ class EdgeBarModule : IslandModuleService() {
             )
         }
         island.setEdgeBar(entries, EdgeBarPrefs.enabled(this) && entries.isNotEmpty(), EdgeBarPrefs.gestureConfig(this))
+        island.setEdgeBarTiles(EdgeBarPrefs.tiles(this))
     }
 
     companion object {
