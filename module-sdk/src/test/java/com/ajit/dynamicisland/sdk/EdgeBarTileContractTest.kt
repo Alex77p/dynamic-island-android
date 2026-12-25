@@ -23,9 +23,17 @@ class EdgeBarTileContractTest {
         val tiles = listOf(
             EdgeBarTile("app1", EdgeBarTileContract.TYPE_APP, "Mail", "com.example.mail"),
             EdgeBarTile("sys1", EdgeBarTileContract.TYPE_SYSTEM, "Wi-Fi", actionKey = "wifi"),
-            EdgeBarTile("auto1", EdgeBarTileContract.TYPE_AUTOMATION, "Morning", actionKey = "routine.morning")
+            EdgeBarTile("auto1", EdgeBarTileContract.TYPE_AUTOMATION, "Automation A", actionKey = EdgeBarTileContract.AUTOMATION_BRIDGE_TOOL_A),
+            EdgeBarTile("auto2", EdgeBarTileContract.TYPE_AUTOMATION, "Automation B", actionKey = EdgeBarTileContract.AUTOMATION_BRIDGE_TOOL_B)
         )
         assertEquals(tiles, EdgeBarTileContract.read(EdgeBarTileContract.createPages(tiles).single()))
+    }
+
+    @Test fun resolvesOnlyTheExistingAutomationBridgeTools() {
+        assertEquals("a", EdgeBarTileContract.automationBridgeToolId(EdgeBarTileContract.AUTOMATION_BRIDGE_TOOL_A))
+        assertEquals("b", EdgeBarTileContract.automationBridgeToolId(EdgeBarTileContract.AUTOMATION_BRIDGE_TOOL_B))
+        assertNull(EdgeBarTileContract.automationBridgeToolId("routine.morning"))
+        assertNull(EdgeBarTileContract.automationBridgeToolId("bridge:unknown"))
     }
 
     @Test fun rejectsMalformedAndUnsupportedTileActions() {
