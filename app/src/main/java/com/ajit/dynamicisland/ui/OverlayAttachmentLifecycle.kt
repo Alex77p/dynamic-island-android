@@ -19,8 +19,8 @@ internal class OverlayAttachmentLifecycle {
             drawingAttached = true
             null
         } catch (failure: Exception) {
-            runCatching(cleanupPartial)
-            drawingAttached = false
+            // If partial cleanup also fails, retain ownership so detach() can retry removal.
+            drawingAttached = runCatching(cleanupPartial).isFailure
             failure
         }
     }
@@ -32,8 +32,8 @@ internal class OverlayAttachmentLifecycle {
             touchAttached = true
             null
         } catch (failure: Exception) {
-            runCatching(cleanupPartial)
-            touchAttached = false
+            // If partial cleanup also fails, retain ownership so detach() can retry removal.
+            touchAttached = runCatching(cleanupPartial).isFailure
             failure
         }
     }
