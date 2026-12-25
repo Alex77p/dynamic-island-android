@@ -28,8 +28,10 @@ This is separate from Service Lifecycle & Reliability (PR #28). It owns overlay 
 
 ## Validation
 
-- The earlier current-head CI run #51763470856 passed before the failed-removal recovery change; CI for this revision is pending.
-- CI covers build, unit tests, lint and documentation validation; it does not replace device testing.
+- Current-head Android CI run #51793294723: **workflow success**. Documentation validation and build/unit tests/lint passed.
+- Screenshot comparison completed and emitted the configured non-blocking difference warning; this does not fail the workflow and is not evidence of an overlay lifecycle regression.
+- Production signing and signed-APK steps were skipped in this pull-request run.
+- CI does not replace device testing.
 - Physical-device testing remains deferred to the next version.
 
 ## Guardrails
