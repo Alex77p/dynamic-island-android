@@ -29,7 +29,7 @@ class EdgeBarModule : IslandModuleService() {
                 launchMode = EdgeBarPrefs.appLaunchMode(this, pkg)
             )
         }
-        island.setEdgeBar(entries, EdgeBarPrefs.enabled(this) && entries.isNotEmpty(), EdgeBarPrefs.gestureConfig(this))
+        island.setEdgeBar(entries, EdgeBarPrefs.enabled(this) && (entries.isNotEmpty() || EdgeBarPrefs.tiles(this).isNotEmpty()), EdgeBarPrefs.gestureConfig(this))
         island.setEdgeBarTiles(EdgeBarPrefs.tiles(this))
     }
 

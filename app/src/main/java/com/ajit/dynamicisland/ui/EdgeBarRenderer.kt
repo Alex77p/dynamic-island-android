@@ -181,7 +181,7 @@ class EdgeBarRenderer(context: Context, private val onAutomationTile: (String) -
         if (entries == bounded) return
         entries = bounded
         rebuildRows()
-        if (entries.isEmpty()) hide()
+        if (entries.isEmpty() && customTiles.isEmpty()) hide()
     }
     fun submitTiles(value: List<EdgeBarTile>) {
         if (customTiles == value) return

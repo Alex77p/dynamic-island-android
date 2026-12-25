@@ -139,7 +139,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 edgeBarRenderer?.submit(entries)
                 // Retry a transient overlay attach failure when the module publishes its entries.
                 val rendererReady = edgeBarRenderer?.attach() == true
-                edgeBarGestureController?.setAvailable(entries.isNotEmpty() && rendererReady)
+                edgeBarGestureController?.setAvailable((entries.isNotEmpty() || com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarTiles.value.isNotEmpty()) && rendererReady)
             } }
             s.launch { com.ajit.dynamicisland.core.modules.ModuleRegistry.edgeBarTiles.collect { tiles ->
                 edgeBarRenderer?.submitTiles(tiles)
