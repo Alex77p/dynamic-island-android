@@ -9,7 +9,7 @@ plugins {
 // Published through JitPack so modules can live in their own repos:
 //   maven("https://jitpack.io") + implementation("com.github.Alex77p.dynamic-island-android:module-sdk:v2.4.0")
 group = "com.github.Alex77p.dynamic-island-android"
-version = "2.4.0"
+version = "2.5.0"
 
 android {
     testOptions { unitTests.isIncludeAndroidResources = true }

@@ -50,7 +50,7 @@ This app aims to be the clean alternative:
 | | |
 |---|---|
 | 🫥 **Invisible at rest** | Shrinks to exactly your camera hole, with a calibrate mode for a pixel-perfect fit |
-| 🎵 **Now playing** | Any music or video app: artwork colour, animated bars, seek progress, play/pause/skip |
+| 🎵 **Now playing** | Any music or video app: artwork colour, animated bars, seek progress, play/pause/skip, plus an isolated interactive customization preview |
 | 💬 **Preview, then decide** | Tap to read the full notification in the island; quick reply inline (with ✨ suggested replies), or open the app |
 | 📞 **Calls** | Answer or decline in the island (phone, WhatsApp, Telegram…), then a live call timer |
 | ⏱ **Timers & stopwatch** | From your Clock app or the island's own tools |
@@ -73,7 +73,7 @@ This app aims to be the clean alternative:
 | 🗣 **Speech Pack** (module) | Hindi and Hinglish speech-to-text on your phone (Meta's Omnilingual ASR) for Meeting Notes, when the phone's own speech recognition can't do Hindi offline. Hindi in Devanagari, English words in Latin letters. Offline after a one-time download. |
 | ✨ **AI Engine** (module) | A small language model on your phone (Qwen3 or Gemma 4 via LiteRT-LM, or Gemini Nano where available) for meeting notes, Catch me up and reply suggestions. Offline after a one-time download. |
 | 📅 **Calendar** (module) | Next meeting countdown, a pop-up 5 minutes before with one-tap Join (Meet, Zoom, Teams, Webex), progress while it runs. |
-| ▏ **Edge Bar** (module) | A standalone app launcher panel managed from the Dynamic Island Modules tab. Select up to 12 apps, enable the host-owned edge handle and choose a default launch mode. |
+| ▏ **Edge Bar** (module) | A standalone app launcher panel with adjustable horizontal placement and a separate custom tile collection. Add, reorder and remove app shortcuts, supported Android Settings destinations and Automation Bridge triggers. |
 | 🔗 **Automation Bridge** (module) | Tasker, MacroDroid or adb can show cards and tools in the island, protected by a secret key. |
 | ⏺️ **Screen Recorder** (module) | Record your screen from the island: 3-2-1 countdown, red REC timer with Pause and Stop, sound from the microphone, the phone or both, then Play or Share. Saved to Movies › Dynamic Island, never uploaded. |
 | 🌤️ **Weather & AQI** (module) | The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature and AQI, and alerts before rain and when the air turns poor. Data from Open-Meteo; location only while you look. |
@@ -105,7 +105,7 @@ Optional add-on apps, each with its own permissions. Modules from this repo swit
 | 🗣 **Speech Pack** 1.0.0 | Hindi and Hinglish speech-to-text on your phone (Meta's Omnilingual ASR) for Meeting Notes, when the phone's own speech recognition can't do Hindi offline. Hindi in Devanagari, English words in Latin letters. Offline after a one-time download. | Speech Pack, Try it on an audio file | Notifications, Internet (model download only) |
 | ✨ **AI Engine** 1.3.0 | A small language model on your phone (Qwen3 or Gemma 4 via LiteRT-LM, or Gemini Nano where available) for meeting notes, Catch me up and reply suggestions. Offline after a one-time download. | AI Engine, Try AI | Notifications, Internet (model download only) |
 | 📅 **Calendar** 1.1.0 | Next meeting countdown, a pop-up 5 minutes before with one-tap Join (Meet, Zoom, Teams, Webex), progress while it runs. | Next meeting, Open (settings) | Calendar |
-| ▏ **Edge Bar** 1.0.0 | A standalone app launcher panel managed from the Dynamic Island Modules tab. Select up to 12 apps, enable the host-owned edge handle and choose a default launch mode. | Choose apps, Enable Edge Bar | None |
+| ▏ **Edge Bar** 1.1.0 | A standalone app launcher panel with adjustable horizontal placement and a separate custom tile collection. Add, reorder and remove app shortcuts, supported Android Settings destinations and Automation Bridge triggers. | Choose apps, Enable Edge Bar | None |
 | 🔗 **Automation Bridge** 1.1.0 | Tasker, MacroDroid or adb can show cards and tools in the island, protected by a secret key. | Two automation tools you name, Open (settings) | None |
 | ⏺️ **Screen Recorder** 1.0.0 | Record your screen from the island: 3-2-1 countdown, red REC timer with Pause and Stop, sound from the microphone, the phone or both, then Play or Share. Saved to Movies › Dynamic Island, never uploaded. | Record screen, Recordings | Microphone (only for sound), Notifications |
 | 🌤️ **Weather & AQI** 1.0.0 | The weather and India's air quality index (CPCB scale) in your island: a tile, an optional always-on temperature and AQI, and alerts before rain and when the air turns poor. Data from Open-Meteo; location only while you look. | Weather, Forecast & AQI | Internet (Open-Meteo only), Approximate location (optional, only while open) |
