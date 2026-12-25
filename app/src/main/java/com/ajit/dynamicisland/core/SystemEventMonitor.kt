@@ -96,7 +96,7 @@ class SystemEventMonitor(private val ctx: Context, private val prefs: Prefs) {
     private var lastBtName: String? = null
     private var lastBtAt = 0L
     private var offline = false
-    private var started = false
+    @Volatile private var started = false
 
     // A network hand-off can briefly report no active network. Keep one cancellable check,
     // rather than leaving anonymous delayed work alive after this monitor is stopped.
