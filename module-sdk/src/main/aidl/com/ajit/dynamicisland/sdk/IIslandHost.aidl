@@ -16,4 +16,6 @@ interface IIslandHost {
     oneway void setEdgeBar(in Bundle payload);
     /** API 3: remove this module's Edge Bar contribution. */
     oneway void clearEdgeBar();
+    /** API 4: independently paged custom Edge Bar tiles. */
+    oneway void setEdgeBarTiles(in Bundle page);
 }
