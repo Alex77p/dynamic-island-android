@@ -173,6 +173,8 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // Retry a root-window failure or recover a missing touch window after a transient WindowManager error.
+        overlay?.attach()
         overlay?.onSettingsChanged()
         // Rebuild display-sized panel bounds after rotation; this closes an open panel cleanly.
         if (prefs.islandOn) {
