@@ -38,17 +38,25 @@ internal class OverlayAttachmentLifecycle {
         }
     }
 
+    /**
+     * Removes a touch window left behind after its drawing window was successfully detached.
+     * A failed removal keeps ownership so a later attach/detach attempt can retry safely.
+     */
+    fun detachOrphanedTouch(removeTouch: () -> Unit): Boolean {
+        if (!touchAttached) return true
+        return try {
+            removeTouch()
+            touchAttached = false
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun detach(removeTouch: () -> Unit, removeDrawing: () -> Unit) {
         // Release each ownership flag only after WindowManager confirms removal. If removal throws,
         // retain ownership so a later detach() can retry instead of silently leaking an overlay.
-        if (touchAttached) {
-            try {
-                removeTouch()
-                touchAttached = false
-            } catch (_: Exception) {
-                // Keep touchAttached=true; caller may retry teardown.
-            }
-        }
+        detachOrphanedTouch(removeTouch)
         if (drawingAttached) {
             try {
                 removeDrawing()
