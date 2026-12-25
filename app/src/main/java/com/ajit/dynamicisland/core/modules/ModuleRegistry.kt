@@ -457,7 +457,7 @@ object ModuleRegistry {
                 main.post {
                     if (c.describeTask === submitted) c.describeTask = null
                     if (!isCurrentConnection(c) || c.module !== module) return@post
-                    if (described != null) {
+                    if (described != null || attachAfterDescribe) {
                         c.described = described
                         c.tools = parseTools(c.info.pkg, described)
                         autoAddTools(c.tools)
