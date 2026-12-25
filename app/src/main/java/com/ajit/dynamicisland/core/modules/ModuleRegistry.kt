@@ -88,6 +88,7 @@ object ModuleRegistry {
     private var packageReceiverRegistered = false
     private var pendingRescan: Runnable? = null
     private val conns = HashMap<String, Conn>()
+    private val connectionGate = ModuleConnectionGate()
 
     // Binder calls into optional third-party modules must never create an unbounded number of threads.
     // Two workers keep slow modules isolated while the bounded queue applies back-pressure.
@@ -354,7 +355,7 @@ object ModuleRegistry {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             // A binding can finish after its package was removed/replaced or the host stopped it.
             // Never let an obsolete ServiceConnection publish state into a newer connection.
-            if (conns[info.pkg] !== this) return
+            if (!isCurrentConnection(this)) return
             val m = IIslandModule.Stub.asInterface(binder) ?: return
             module = m
             uid = try { app.packageManager.getPackageUid(info.pkg, 0) } catch (e: Exception) { -1 }
@@ -365,7 +366,7 @@ object ModuleRegistry {
                     val described = try { m.describe() } catch (e: Exception) { null }
                     main.post {
                         if (describeTask === submitted) describeTask = null
-                        if (conns[info.pkg] !== this || module !== m) return@post
+                        if (!isCurrentConnection(this) || module !== m) return@post
                         this.described = described
                         tools = parseTools(info.pkg, described)
                         autoAddTools(tools)
@@ -397,7 +398,7 @@ object ModuleRegistry {
 
         override fun onBindingDied(name: ComponentName?) {
             // Android won't reconnect a dead binding: remove it, or rescan() would think it's still connected.
-            if (conns[info.pkg] === this) {
+            if (isCurrentConnection(this)) {
                 dropConnection(info.pkg)
                 scheduleRescan(2000)
             }
@@ -414,7 +415,10 @@ object ModuleRegistry {
         val ok = try {
             app.bindService(Intent(C.ACTION_MODULE).setComponent(info.service), c, Context.BIND_AUTO_CREATE)
         } catch (e: Exception) { false }
-        if (ok) conns[info.pkg] = c
+        if (ok) {
+            conns[info.pkg] = c
+            connectionGate.install(info.pkg, c)
+        }
     }
 
     private fun parseTile(pkg: String, b: Bundle): ModuleTile? {
@@ -445,7 +449,7 @@ object ModuleRegistry {
         val c = conns[pkg] ?: return
         sendAction(pkg, C.MODULE_ID, if (visible) C.CMD_LAUNCHER_ON else C.CMD_LAUNCHER_OFF, null)
         main.postDelayed({
-            if (conns[pkg] !== c || c.module == null) return@postDelayed
+            if (!isCurrentConnection(c) || c.module == null) return@postDelayed
             c.describeTask?.cancel(true)
             var submitted: Future<*>? = null
             submitted = try {
@@ -454,7 +458,7 @@ object ModuleRegistry {
                     val d = try { module.describe() } catch (e: Exception) { null }
                     main.post {
                         if (c.describeTask === submitted) c.describeTask = null
-                        if (conns[pkg] !== c || c.module !== module) return@post
+                        if (!isCurrentConnection(c) || c.module !== module) return@post
                         if (d != null) c.described = d
                         publish()
                     }
@@ -466,7 +470,11 @@ object ModuleRegistry {
         }, 600)
     }
 
+    private fun isCurrentConnection(c: Conn): Boolean =
+        conns[c.info.pkg] === c && connectionGate.isCurrent(c.info.pkg, c)
+
     private fun disconnect(c: Conn) {
+        connectionGate.invalidate(c.info.pkg, c)
         c.describeTask?.cancel(true)
         c.describeTask = null
         try { c.module?.detach() } catch (_: Exception) {}
@@ -488,12 +496,12 @@ object ModuleRegistry {
         override fun apiVersion() = C.API_VERSION
         override fun postCard(card: Bundle?) {
             if (card == null || Binder.getCallingUid() != c.uid) return
-            main.post { if (conns[c.info.pkg] === c && c.module != null) onCard(c, card) }
+            main.post { if (isCurrentConnection(c) && c.module != null) onCard(c, card) }
         }
         override fun removeCard(cardId: String?) {
             if (cardId == null || Binder.getCallingUid() != c.uid) return
             main.post {
-                if (conns[c.info.pkg] !== c || c.module == null) return@post
+                if (!isCurrentConnection(c) || c.module == null) return@post
                 c.cards.remove(cardId)
                 IslandRepository.remove(activityId(c.info.pkg, cardId))
             }
@@ -509,7 +517,7 @@ object ModuleRegistry {
         override fun removeTile() {
             if (Binder.getCallingUid() != c.uid) return
             main.post {
-                if (conns[c.info.pkg] !== c) return@post
+                if (!isCurrentConnection(c)) return@post
                 c.tile = null
                 publish()
             }
