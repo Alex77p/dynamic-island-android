@@ -245,7 +245,7 @@ class IslandOverlay(
             return
         }
         params.flags = OverlayWindowPolicy.drawingFlags(drawingWindowBaseFlags, touchable = false, fallback = false)
-        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = false)
+        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = true)
         root.setOnTouchListener(null)
         geo = computeGeo()
         if (compactLeft.parent == null) compactRow.addView(compactLeft, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -363,7 +363,8 @@ class IslandOverlay(
         params.flags = OverlayWindowPolicy.drawingFlags(
             drawingWindowBaseFlags, touchable = drawingTouchable, fallback = false, focusable = drawingFocusable
         )
-        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = drawingTouchable)
+        // The touch window must receive input even though the drawing window deliberately does not.
+        touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = true)
         val touchFailure = windowLifecycle.attachTouch(
             add = { wm.addView(touchView, touchParams) },
             cleanupPartial = { if (touchView.parent != null) wm.removeView(touchView) },
