@@ -588,6 +588,24 @@ object ModuleRegistry {
         try { conns[t.pkg]?.module?.onToolTapped(t.toolId) } catch (_: Exception) {}
     }
 
+    /**
+     * Dispatch an Edge Bar automation tile through the already-approved module Binder.
+     * The module's existing onToolTapped callback emits its documented Automation Bridge event.
+     */
+    fun triggerEdgeBarAutomation(actionKey: String): Boolean {
+        val toolId = EdgeBarTileContract.automationBridgeToolId(actionKey) ?: return false
+        val fullId = "$TOOL_PREFIX${EdgeBarTileContract.AUTOMATION_BRIDGE_PACKAGE}/$toolId"
+        val advertised = tool(fullId) ?: return false
+        if (advertised.activity != null) return false
+        val module = conns[advertised.pkg]?.module ?: return false
+        return try {
+            module.onToolTapped(advertised.toolId)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Open an exported activity that belongs to the module itself (never another app). */
     private fun openModuleActivity(pkg: String, cls: String, arg: String?) {
         val intent = Intent().setComponent(ComponentName(pkg, if (cls.startsWith(".")) pkg + cls else cls))
