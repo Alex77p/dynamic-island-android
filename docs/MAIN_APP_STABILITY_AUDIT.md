@@ -1,6 +1,6 @@
 # Main App Stability & Optimization Audit
 
-Status: in progress  
+Status: lifecycle hardening implemented; regression coverage added; current-main CI pending  
 Baseline: \`main\` at \`61c209cef1239f0a0ebf0d37aa4f1c1fa018dae6\` (Dynamic Island 2.4.4)  
 Work branch: \`maturing/main-app-stability-optimization\`
 
@@ -29,7 +29,8 @@ Reviewed the host service, overlay lifecycle, module registry, media-session tra
 ## Verification policy
 
 - Every behavior change must have focused regression coverage where the architecture permits it.
-- CI build, unit tests, lint, and documentation checks are required for each PR revision.
+- Existing lifecycle-gate tests cover duplicate start, idempotent stop, stale-generation rejection and restart.
+- CI build, unit tests, lint and documentation checks are required for this current-main revision.
 - Performance changes require before/after measurements; do not claim speed, memory, or battery gains from code inspection alone.
 - Physical-device testing remains separate from CI and must be reported as pending until performed.
 - No unrelated Edge Bar or Music Customization files are included in this workstream.
