@@ -238,6 +238,12 @@ class IslandOverlay(
             if (OverlayWindowPolicy.shouldRetryTouchWindow(attached, touchAttached)) attachTouchWindow()
             return
         }
+        // A prior detach may have removed the drawing window but failed to remove the touch window.
+        // Never stack a new drawing window over that orphan; retry its removal first.
+        if (touchAttached && !windowLifecycle.detachOrphanedTouch { wm.removeView(touchView) }) {
+            IslandDebug.overlayAttached = "FAILED: stale touch window could not be removed"
+            return
+        }
         params.flags = OverlayWindowPolicy.drawingFlags(drawingWindowBaseFlags, touchable = false, fallback = false)
         touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = false)
         root.setOnTouchListener(null)
@@ -353,8 +359,9 @@ class IslandOverlay(
     private fun attachTouchWindow() {
         if (!attached || touchAttached) return
         val drawingTouchable = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0
+        val drawingFocusable = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
         params.flags = OverlayWindowPolicy.drawingFlags(
-            drawingWindowBaseFlags, touchable = drawingTouchable, fallback = false
+            drawingWindowBaseFlags, touchable = drawingTouchable, fallback = false, focusable = drawingFocusable
         )
         touchParams.flags = OverlayWindowPolicy.touchFlags(touchWindowBaseFlags, touchable = drawingTouchable)
         val touchFailure = windowLifecycle.attachTouch(
@@ -371,7 +378,7 @@ class IslandOverlay(
                 false
             }
             params.flags = OverlayWindowPolicy.drawingFlags(
-                drawingWindowBaseFlags, touchable = drawingTouchable, fallback = true
+                drawingWindowBaseFlags, touchable = drawingTouchable, fallback = true, focusable = drawingFocusable
             )
             IslandDebug.overlayAttached = "yes (touch window FAILED: ${touchFailure.javaClass.simpleName}: ${touchFailure.message})"
         }
