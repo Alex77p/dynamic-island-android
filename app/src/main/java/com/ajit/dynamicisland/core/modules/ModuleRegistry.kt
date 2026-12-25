@@ -349,6 +349,8 @@ object ModuleRegistry {
         var edgeBarGestureConfig: Bundle? = null
         var describeTask: Future<*>? = null
         var describeRetry: Runnable? = null
+        // Initial attachment must not be lost if a later describe refresh arrives first.
+        var describeAttachPending: Boolean = false
         var edgeBarTileRevision: Long = -1L
         var edgeBarTilePageCount: Int = 0
         val edgeBarTilePages = HashMap<Int, List<EdgeBarTile>>()
@@ -446,9 +448,11 @@ object ModuleRegistry {
      */
     private fun submitDescription(c: Conn, module: IIslandModule, attachAfterDescribe: Boolean, attempt: Int) {
         if (!isCurrentConnection(c) || c.module !== module) return
-        c.describeRetry?.let(main::removeCallbacks)
-        c.describeRetry = null
-        c.describeTask?.cancel(true)
+        // Coalesce refresh requests instead of cancelling an in-flight initial describe(). A
+        // refresh must never cancel the only task responsible for attaching a new module.
+        c.describeAttachPending = c.describeAttachPending || attachAfterDescribe
+        if (c.describeTask != null) return
+        if (c.describeRetry != null) return
 
         var submitted: Future<*>? = null
         try {
@@ -457,13 +461,15 @@ object ModuleRegistry {
                 main.post {
                     if (c.describeTask === submitted) c.describeTask = null
                     if (!isCurrentConnection(c) || c.module !== module) return@post
-                    if (described != null || attachAfterDescribe) {
+                    val shouldAttach = c.describeAttachPending
+                    if (described != null || shouldAttach) {
                         c.described = described
                         c.tools = parseTools(c.info.pkg, described)
                         autoAddTools(c.tools)
                     }
-                    if (attachAfterDescribe) {
+                    if (shouldAttach) {
                         try { module.attach(c.host) } catch (_: Exception) {}
+                        c.describeAttachPending = false
                     }
                     publish()
                 }
@@ -476,15 +482,16 @@ object ModuleRegistry {
                 val retry = Runnable {
                     c.describeRetry = null
                     if (isCurrentConnection(c) && c.module === module) {
-                        submitDescription(c, module, attachAfterDescribe, attempt + 1)
+                        submitDescription(c, module, attachAfterDescribe = false, attempt + 1)
                     }
                 }
                 c.describeRetry = retry
                 main.postDelayed(retry, delayMs)
             } else {
                 Log.w("ModuleRegistry", "describe() queue remained full for ${c.info.pkg} after ${attempt} retries")
-                if (attachAfterDescribe && isCurrentConnection(c) && c.module === module) {
+                if (c.describeAttachPending && isCurrentConnection(c) && c.module === module) {
                     try { module.attach(c.host) } catch (_: Exception) {}
+                    c.describeAttachPending = false
                 }
                 publish()
             }
@@ -496,6 +503,7 @@ object ModuleRegistry {
         c.describeTask = null
         c.describeRetry?.let(main::removeCallbacks)
         c.describeRetry = null
+        c.describeAttachPending = false
     }
 
     private fun isCurrentConnection(c: Conn): Boolean =
