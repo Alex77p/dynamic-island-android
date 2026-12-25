@@ -59,6 +59,19 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
+ * A horizontal swipe opposite to the last dismissal restores the activities that
+ * were hidden by that dismissal. Direction is -1 for left and 1 for right.
+ */
+internal fun shouldRestoreDismissedActivity(
+    dismissedCount: Int,
+    lastDismissDirection: Int?,
+    swipeDirection: Int
+): Boolean = dismissedCount > 0 &&
+    lastDismissDirection != null &&
+    swipeDirection != 0 &&
+    swipeDirection == -lastDismissDirection
+
+/**
  * The island itself: a black pill drawn around the punch-hole camera that morphs between
  * IDLE (just the pill), COMPACT (icon left of the camera, info right of it) and EXPANDED
  * (a full card with controls). Lives in a TYPE_ACCESSIBILITY_OVERLAY window, so it draws
