@@ -39,7 +39,23 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       - name: Build, unit tests & lint (island + SDK + all modules)
-        run: ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon
+        run: |
+          # Robolectric fetches Android SDK artifacts at test runtime. A transient
+          # MavenArtifactFetcher network failure is retried once; real test failures
+          # and all other build failures remain immediately blocking.
+          set +e
+          LOG="$RUNNER_TEMP/android-build-test-lint.log"
+          ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon 2>&1 | tee "$LOG"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            exit 0
+          fi
+          if ! grep -q 'MavenArtifactFetcher.java:130' "$LOG"; then
+            exit "$status"
+          fi
+          echo "::warning::Robolectric Maven artifact fetch failed; retrying the build/test/lint command once."
+          ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon
       # App screens are rendered from code; this fails when a screen changed without
       # re-recording (./gradlew :app:testDebugUnitTest :modules:updater:testDebugUnitTest :modules:ai:testDebugUnitTest :modules:voice:testDebugUnitTest :modules:speech:testDebugUnitTest -Pscreenshots=record).
       # Non-blocking for now, until it has proven stable across runners.
