@@ -173,6 +173,9 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // A previous addView can fail transiently (for example during display reconfiguration).
+        // attach() is idempotent when already attached and retries a failed root-window attachment.
+        overlay?.attach()
         overlay?.onSettingsChanged()
         // Rebuild display-sized panel bounds after rotation; this closes an open panel cleanly.
         if (prefs.islandOn) {
