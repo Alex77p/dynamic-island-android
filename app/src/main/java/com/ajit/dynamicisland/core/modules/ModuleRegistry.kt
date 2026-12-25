@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.ajit.dynamicisland.R
 import com.ajit.dynamicisland.core.ActionStyle
@@ -98,6 +99,7 @@ object ModuleRegistry {
         ThreadPoolExecutor.AbortPolicy(),
     )
 
+    private const val MAX_DESCRIBE_RETRIES = 3
     private val _modules = MutableStateFlow<List<ModuleInfo>>(emptyList())
     val modules: StateFlow<List<ModuleInfo>> = _modules
 
@@ -346,6 +348,7 @@ object ModuleRegistry {
         var edgeBarEnabled: Boolean = false
         var edgeBarGestureConfig: Bundle? = null
         var describeTask: Future<*>? = null
+        var describeRetry: Runnable? = null
         var edgeBarTileRevision: Long = -1L
         var edgeBarTilePageCount: Int = 0
         val edgeBarTilePages = HashMap<Int, List<EdgeBarTile>>()
@@ -359,31 +362,12 @@ object ModuleRegistry {
             val m = IIslandModule.Stub.asInterface(binder) ?: return
             module = m
             uid = try { app.packageManager.getPackageUid(info.pkg, 0) } catch (e: Exception) { -1 }
-            describeTask?.cancel(true)
-            var submitted: Future<*>? = null
-            submitted = try {
-                moduleCalls.submit {
-                    val described = try { m.describe() } catch (e: Exception) { null }
-                    main.post {
-                        if (describeTask === submitted) describeTask = null
-                        if (!isCurrentConnection(this) || module !== m) return@post
-                        this.described = described
-                        tools = parseTools(info.pkg, described)
-                        autoAddTools(tools)
-                        try { m.attach(host) } catch (_: Exception) {}
-                        publish()
-                    }
-                }
-            } catch (_: RejectedExecutionException) {
-                null
-            }
-            describeTask = submitted
+            submitDescription(this, m, attachAfterDescribe = true, attempt = 0)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             if (!isCurrentConnection(this)) return
-            describeTask?.cancel(true)
-            describeTask = null
+            cancelDescription(this)
             module = null
             tile = null
             tools = emptyList()
@@ -450,24 +434,68 @@ object ModuleRegistry {
         sendAction(pkg, C.MODULE_ID, if (visible) C.CMD_LAUNCHER_ON else C.CMD_LAUNCHER_OFF, null)
         main.postDelayed({
             if (!isCurrentConnection(c) || c.module == null) return@postDelayed
-            c.describeTask?.cancel(true)
-            var submitted: Future<*>? = null
-            submitted = try {
-                moduleCalls.submit {
-                    val module = c.module ?: return@submit
-                    val d = try { module.describe() } catch (e: Exception) { null }
-                    main.post {
-                        if (c.describeTask === submitted) c.describeTask = null
-                        if (!isCurrentConnection(c) || c.module !== module) return@post
-                        if (d != null) c.described = d
-                        publish()
+            val module = c.module ?: return@postDelayed
+            submitDescription(c, module, attachAfterDescribe = false, attempt = 0)
+        }, 600)
+    }
+
+    /**
+     * Submit optional-module IPC through the bounded executor. Queue saturation is transient:
+     * retry a small, bounded number of times on the main handler, then report the failure and
+     * still attach the module so a saturated queue cannot leave an otherwise-live module inert.
+     */
+    private fun submitDescription(c: Conn, module: IIslandModule, attachAfterDescribe: Boolean, attempt: Int) {
+        if (!isCurrentConnection(c) || c.module !== module) return
+        c.describeRetry?.let(main::removeCallbacks)
+        c.describeRetry = null
+        c.describeTask?.cancel(true)
+
+        var submitted: Future<*>? = null
+        try {
+            submitted = moduleCalls.submit {
+                val described = try { module.describe() } catch (_: Exception) { null }
+                main.post {
+                    if (c.describeTask === submitted) c.describeTask = null
+                    if (!isCurrentConnection(c) || c.module !== module) return@post
+                    if (described != null) {
+                        c.described = described
+                        c.tools = parseTools(c.info.pkg, described)
+                        autoAddTools(c.tools)
                     }
+                    if (attachAfterDescribe) {
+                        try { module.attach(c.host) } catch (_: Exception) {}
+                    }
+                    publish()
                 }
-            } catch (_: RejectedExecutionException) {
-                null
             }
             c.describeTask = submitted
-        }, 600)
+        } catch (_: RejectedExecutionException) {
+            c.describeTask = null
+            if (attempt < MAX_DESCRIBE_RETRIES) {
+                val delayMs = 500L shl attempt
+                val retry = Runnable {
+                    c.describeRetry = null
+                    if (isCurrentConnection(c) && c.module === module) {
+                        submitDescription(c, module, attachAfterDescribe, attempt + 1)
+                    }
+                }
+                c.describeRetry = retry
+                main.postDelayed(retry, delayMs)
+            } else {
+                Log.w("ModuleRegistry", "describe() queue remained full for ${c.info.pkg} after ${attempt} retries")
+                if (attachAfterDescribe && isCurrentConnection(c) && c.module === module) {
+                    try { module.attach(c.host) } catch (_: Exception) {}
+                }
+                publish()
+            }
+        }
+    }
+
+    private fun cancelDescription(c: Conn) {
+        c.describeTask?.cancel(true)
+        c.describeTask = null
+        c.describeRetry?.let(main::removeCallbacks)
+        c.describeRetry = null
     }
 
     private fun isCurrentConnection(c: Conn): Boolean =
@@ -475,8 +503,7 @@ object ModuleRegistry {
 
     private fun disconnect(c: Conn) {
         connectionGate.invalidate(c.info.pkg, c)
-        c.describeTask?.cancel(true)
-        c.describeTask = null
+        cancelDescription(c)
         try { c.module?.detach() } catch (_: Exception) {}
         try { app.unbindService(c) } catch (_: Exception) {}
         c.module = null
