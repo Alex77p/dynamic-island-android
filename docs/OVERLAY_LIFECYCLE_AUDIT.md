@@ -1,6 +1,6 @@
 # Overlay Lifecycle & Rendering Audit
 
-Status: in progress
+Status: implementation in progress — CI pending
 Baseline: `main` at `873167e007b2e0a10f06af619b20f494e8b13645`
 
 This is a separate, parallel workstream from Service Lifecycle & Reliability (PR #26). It owns overlay window attachment, rendering, animation, touch-window and recovery behavior.
@@ -20,6 +20,20 @@ This is a separate, parallel workstream from Service Lifecycle & Reliability (PR
 5. **Touch/input:** preserve touch forwarding, focus/IME behavior, accessibility timeout handling and gesture semantics.
 6. **Memory:** inspect view/content replacement and bitmap references for retained Activity/Service contexts or stale view trees.
 7. **Regression coverage:** add focused tests for attachment state transitions, partial failures, repeated detach/reattach and callback cancellation where the architecture permits.
+
+## Confirmed findings and changes
+
+- `IslandOverlay.attach()` previously appended the same child views every time it retried after a failed root-window `addView()`. The view hierarchy now checks parent ownership before adding children, so a failed attach can be retried without duplicate-parent exceptions.
+- The periodic ticker previously reposted itself unconditionally after running. It now exits when detached or when there are no active ticker callbacks, and iterates over a snapshot to tolerate ticker-list changes during a tick.
+- `detach()` now clears ticker work, pending handler messages, input focus, property animators and view-owned animations before removing windows; repeated detach is safe.
+- `IslandAccessibilityService.onConfigurationChanged()` now retries the idempotent overlay attach before recalculating geometry, providing a recovery opportunity after transient display/window attachment failures.
+
+## Validation status
+
+- Source-level changes are committed on this branch.
+- Android CI is queued for the latest commit; build, lint and test results are not yet available.
+- No device validation has been performed; it remains deferred to the next version.
+- Touch-window failure still intentionally falls back to the drawing window's touch handling, preserving the existing degraded-mode behavior.
 
 ## Guardrails
 
