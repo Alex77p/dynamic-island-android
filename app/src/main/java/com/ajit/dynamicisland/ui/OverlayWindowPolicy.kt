@@ -9,11 +9,16 @@ internal object OverlayWindowPolicy {
     fun shouldRetryTouchWindow(drawingAttached: Boolean, touchAttached: Boolean): Boolean =
         drawingAttached && !touchAttached
 
-    fun drawingFlags(baseFlags: Int, touchable: Boolean, fallback: Boolean): Int {
+    fun drawingFlags(baseFlags: Int, touchable: Boolean, fallback: Boolean, focusable: Boolean = false): Int {
         var flags = if (touchable) {
             baseFlags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         } else {
             baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        flags = if (focusable) {
+            flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         }
         if (fallback) {
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
