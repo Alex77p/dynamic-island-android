@@ -28,9 +28,16 @@ This workstream targets host service and shared runtime reliability. Overlay win
 3. Review main-thread and memory behavior (bitmap handling, package scans, handler work and view rebuilding) before proposing further optimization.
 4. Measure any claimed performance, memory or battery improvements; current changes are lifecycle/resource-safety hardening, not measured performance gains.
 
+## Cross-workstream review (2026-12-25)
+
+- Service ownership remains isolated in this PR: `MediaTracker`, `SystemEventMonitor` and `ModuleRegistry` own their respective listeners, callbacks and module connections.
+- Overlay window ownership remains isolated in PR #27; this review found no intentional cross-PR ownership transfer or shared mutable lifecycle controller.
+- Review of PR #27 found two overlay-only edge cases and added targeted fixes/tests there: orphaned touch-window cleanup after partial detach, and preservation of focusability while retrying touch-window attachment. These do not change the service lifecycle implementation in this PR.
+- Android service/Binder integration and physical process-recreation testing remain deferred; the identity-gate tests do not replace those runtime checks.
+
 ## Validation
 
-- Current-head Android CI run #51793375710: **workflow success**. Documentation validation and build/unit tests/lint passed.
+- Current-head Android CI run #51794105959: **workflow success**. Documentation validation and build/unit tests/lint passed.
 - Screenshot comparison completed and emitted the configured non-blocking difference warning; this does not fail the workflow and is not evidence of a lifecycle regression.
 - Production signing and signed-APK steps were skipped in this pull-request run.
 - CI does not replace device testing.
