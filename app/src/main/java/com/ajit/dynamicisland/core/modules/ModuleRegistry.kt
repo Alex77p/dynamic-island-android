@@ -540,7 +540,7 @@ object ModuleRegistry {
         override fun clearEdgeBar() {
             if (c.info.pkg != EdgeBarContract.MODULE_PACKAGE || Binder.getCallingUid() != c.uid) return
             main.post {
-                if (conns[c.info.pkg] === c) {
+                if (isCurrentConnection(c)) {
                     c.edgeBarPayload = null
                     c.edgeBarEnabled = false
                     c.edgeBarGestureConfig = null
