@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import com.google.android.material.color.MaterialColors
+import com.ajit.dynamicisland.sdk.EdgeBarContract
 import java.util.Locale
 
 /**
@@ -192,7 +193,15 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
         val screenH = innerScreenRect.height()
         val screenW = innerScreenRect.width()
         val realScreenWidthDp = (resources.displayMetrics.widthPixels / density).coerceAtLeast(320f)
-        val horizontalOffsetPx = (screenW * panelPrefs.handleHorizontalOffset / realScreenWidthDp).coerceAtMost(screenW * 0.35f)
+        // Match the host's actual WindowManager position: the user offset is additive to the
+        // configured edge inset, and the full touch target must remain inside the display.
+        val edgeInsetDp = EdgeBarPrefs.gestureConfig(context)
+            .getInt(EdgeBarContract.G_EDGE_INSET, 32).coerceIn(8, 64)
+        val handleWidthDp = panelPrefs.handleWidth.coerceIn(40, 72)
+        val maxOffsetDp = (realScreenWidthDp - handleWidthDp).coerceAtLeast(0f)
+        val effectiveOffsetDp = (edgeInsetDp + panelPrefs.handleHorizontalOffset)
+            .toFloat().coerceIn(0f, maxOffsetDp)
+        val horizontalOffsetPx = screenW * effectiveOffsetDp / realScreenWidthDp
         val edgeX = if (isRightEdge) innerScreenRect.right - horizontalOffsetPx else innerScreenRect.left + horizontalOffsetPx
         val realScreenHeightDp = (resources.displayMetrics.heightPixels / density).coerceAtLeast(640f)
 
@@ -214,8 +223,9 @@ class EdgeHandlePreviewView @JvmOverloads constructor(
         val handleBottom = centerY + handleHeightPx / 2f
 
         // Soft translucent touch-zone rectangle behind the pill
-        val triggerFraction = (panelPrefs.handleWidth.coerceIn(40, 72) / 140f)
-        val triggerWidthPx = (screenW * triggerFraction).coerceIn(6f * density, screenW * 0.36f)
+        // Scale the preview hitbox from the same dp width used by the real host window.
+        val triggerWidthPx = (screenW * handleWidthDp / realScreenWidthDp)
+            .coerceIn(6f * density, screenW * 0.36f)
         if (isRightEdge) {
             touchZoneRect.set(
                 edgeX - triggerWidthPx,
